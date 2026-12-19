@@ -9,8 +9,10 @@ import {
   type ReactNode,
 } from "react";
 import {
+  getRedirectResult,
   onAuthStateChanged,
   signInWithPopup,
+  signInWithRedirect,
   signOut,
   type User,
 } from "firebase/auth";
@@ -22,16 +24,34 @@ interface AuthContextValue {
   signingIn: boolean;
   authError: string | null;
   signInWithGoogle: () => Promise<void>;
+  signInWithGoogleRedirect: () => Promise<void>;
   signOutUser: () => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null);
 
+function isInIframe(): boolean {
+  try {
+    return typeof window !== "undefined" && window.self !== window.top;
+  } catch {
+    return true;
+  }
+}
+
+function getAuthErrorCode(err: unknown): string {
+  return err && typeof err === "object" && "code" in err
+    ? String((err as { code: unknown }).code)
+    : "";
+}
+
 function friendlyAuthError(err: unknown): string {
-  const code =
-    err && typeof err === "object" && "code" in err ? String((err as { code: unknown }).code) : "";
+  const code = getAuthErrorCode(err);
   if (code === "auth/popup-closed-by-user") return "Sign-in cancelled before finishing.";
-  if (code === "auth/popup-blocked") return "Pop-up was blocked. Allow pop-ups for this site and try again.";
+  if (code === "auth/popup-blocked") {
+    return isInIframe()
+      ? "Pop-up was blocked. Allow pop-ups for this site or open the app in a new tab."
+      : "Pop-up was blocked. Allow pop-ups or use redirect sign-in below.";
+  }
   if (code === "auth/network-request-failed") return "Network error. Check your connection and try again.";
   if (code === "auth/unauthorized-domain") {
     return "This domain isn't authorized for Google Sign-In yet in Firebase Auth.";
@@ -46,11 +66,41 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [authError, setAuthError] = useState<string | null>(null);
 
   useEffect(() => {
+    let active = true;
+
+    // Complete Google Sign-In when returning from redirect flow on Vercel / standalone tabs
+    void getRedirectResult(auth)
+      .then((cred) => {
+        if (!active || !cred?.user) return;
+        void syncUserProfile(cred.user).catch((syncErr) => {
+          console.error("Profile sync failed:", syncErr);
+        });
+      })
+      .catch((err) => {
+        if (!active) return;
+        setAuthError(friendlyAuthError(err));
+      });
+
     const unsubscribe = onAuthStateChanged(auth, (nextUser) => {
+      if (!active) return;
       setUser(nextUser);
       setAuthReady(true);
     });
-    return unsubscribe;
+    return () => {
+      active = false;
+      unsubscribe();
+    };
+  }, []);
+
+  const signInWithGoogleRedirect = useCallback(async () => {
+    setAuthError(null);
+    setSigningIn(true);
+    try {
+      await signInWithRedirect(auth, googleProvider);
+    } catch (err) {
+      setAuthError(friendlyAuthError(err));
+      setSigningIn(false);
+    }
   }, []);
 
   const signInWithGoogle = useCallback(async () => {
@@ -64,9 +114,26 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           console.error("Profile sync failed:", syncErr);
         });
       }
+      setSigningIn(false);
     } catch (err) {
+      const code = getAuthErrorCode(err);
+      const shouldRedirect =
+        !isInIframe() &&
+        (code === "auth/popup-blocked" ||
+          code === "auth/operation-not-supported-in-this-environment");
+
+      if (shouldRedirect) {
+        try {
+          await signInWithRedirect(auth, googleProvider);
+          return;
+        } catch (redirectErr) {
+          setAuthError(friendlyAuthError(redirectErr));
+          setSigningIn(false);
+          return;
+        }
+      }
+
       setAuthError(friendlyAuthError(err));
-    } finally {
       setSigningIn(false);
     }
   }, []);
@@ -88,6 +155,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         signingIn,
         authError,
         signInWithGoogle,
+        signInWithGoogleRedirect,
         signOutUser,
       }}
     >

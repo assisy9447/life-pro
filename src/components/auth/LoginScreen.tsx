@@ -29,8 +29,15 @@ function GoogleGlyph() {
 }
 
 export default function LoginScreen() {
-  const { signInWithGoogle, signingIn, authError } = useAuth();
+  const { signInWithGoogle, signInWithGoogleRedirect, signingIn, authError } = useAuth();
   const dark = useTheme() === "dark";
+  const canRedirect = (() => {
+    try {
+      return typeof window !== "undefined" && window.self === window.top;
+    } catch {
+      return false;
+    }
+  })();
 
   return (
     <div
@@ -106,9 +113,21 @@ export default function LoginScreen() {
         </motion.button>
 
         {authError && (
-          <p role="alert" className="mt-3 text-center text-[12.5px] font-medium text-rose-500">
-            {authError}
-          </p>
+          <div className="mt-3 text-center">
+            <p role="alert" className="text-[12.5px] font-medium text-rose-500">
+              {authError}
+            </p>
+            {canRedirect && (
+              <button
+                type="button"
+                disabled={signingIn}
+                onClick={() => void signInWithGoogleRedirect()}
+                className="mt-2 text-[12.5px] font-semibold text-[var(--dl-primary)] underline underline-offset-4 transition-opacity hover:opacity-80 disabled:opacity-50"
+              >
+                Sign in without pop-up
+              </button>
+            )}
+          </div>
         )}
 
         <p className="mt-5 text-center text-[11.5px] text-[var(--dl-ink-3)]">

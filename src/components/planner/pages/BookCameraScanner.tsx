@@ -493,7 +493,7 @@ export default function BookCameraScanner({
                           <Loader2 className="h-7 w-7 animate-spin text-sky-400" />
                         </div>
                         <p className="text-[14px] font-semibold">
-                          {detectedCode ? `Matched ${detectedCode}` : "Searching Google Books…"}
+                          {detectedCode ? `Matched ${detectedCode}` : "Searching Open Library…"}
                         </p>
                         <p className="text-[12px] text-white/65">
                           Fetching title, author, pages, and cover…
@@ -651,7 +651,7 @@ export default function BookCameraScanner({
                     </div>
 
                     <span className="text-[11px] font-medium text-[var(--dl-ink-3)]">
-                      Free via Google Books & Open Library
+                      Free via Open Library & Google Books
                     </span>
                   </div>
                 </div>
@@ -710,7 +710,7 @@ export default function BookCameraScanner({
                         <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/15 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-500">
                           <Check className="h-3 w-3" strokeWidth={2.5} />
                           {source === "openlibrary"
-                            ? "Google Books · Open Library cover"
+                            ? "Matched via Open Library"
                             : source === "google"
                               ? "Matched via Google Books"
                               : "Matched · No cover found"}
