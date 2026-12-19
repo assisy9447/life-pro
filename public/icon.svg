@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0F172A" />
+      <stop offset="52%" stop-color="#1E3A8A" />
+      <stop offset="100%" stop-color="#4338CA" />
+    </linearGradient>
+    <radialGradient id="glow" cx="62%" cy="34%" r="48%">
+      <stop offset="0%" stop-color="#93C5FD" stop-opacity="0.52" />
+      <stop offset="55%" stop-color="#60A5FA" stop-opacity="0.14" />
+      <stop offset="100%" stop-color="#1E3A8A" stop-opacity="0" />
+    </radialGradient>
+    <linearGradient id="arc" x1="15%" y1="80%" x2="85%" y2="20%">
+      <stop offset="0%" stop-color="#BFDBFE" stop-opacity="0.92" />
+      <stop offset="100%" stop-color="#FFFFFF" stop-opacity="1" />
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" fill="url(#bg)" />
+  <rect width="512" height="512" fill="url(#glow)" />
+  <!-- Subtle outer dial track -->
+  <circle cx="256" cy="256" r="144" fill="none" stroke="#FFFFFF" stroke-opacity="0.18" stroke-width="18" />
+  <!-- Upper daylight progress arc -->
+  <path d="M 118 298 A 144 144 0 1 1 394 298" fill="none" stroke="url(#arc)" stroke-width="22" stroke-linecap="round" />
+  <!-- Calm horizon line -->
+  <line x1="112" y1="304" x2="400" y2="304" stroke="#E0E7FF" stroke-opacity="0.88" stroke-width="14" stroke-linecap="round" />
+  <!-- Luminous morning dot on arc -->
+  <circle cx="338" cy="138" r="24" fill="#FFFFFF" />
+  <circle cx="338" cy="138" r="40" fill="#93C5FD" fill-opacity="0.28" />
+</svg>

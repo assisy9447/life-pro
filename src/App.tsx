@@ -2,6 +2,7 @@ import ErrorBoundary from "./components/ErrorBoundary";
 import { AuthProvider, useAuth } from "./components/auth/AuthContext";
 import LoginScreen from "./components/auth/LoginScreen";
 import Planner from "./components/planner/Planner";
+import OfflineIndicator from "./components/pwa/OfflineIndicator";
 
 function AppShell() {
   const { user, authReady } = useAuth();
@@ -30,7 +31,8 @@ export default function App() {
   return (
     <ErrorBoundary>
       <AuthProvider>
-        <div className="fixed inset-0 overflow-hidden">
+        <div className="fixed inset-0 h-[100dvh] w-full overflow-hidden">
+          <OfflineIndicator />
           <AppShell />
         </div>
       </AuthProvider>

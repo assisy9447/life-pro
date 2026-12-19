@@ -69,6 +69,9 @@
   --dl-soft-sun: #fff3d1;
   --dl-soft-pink: #ffe6f3;
   --dl-soft-ink: #edf1f8;
+  --dl-glass-bar: rgba(255, 255, 255, 0.78);
+  --dl-glass-sheet: rgba(249, 250, 253, 0.88);
+  --dl-hairline: rgba(14, 21, 48, 0.08);
 }
 
 .dl {
@@ -143,6 +146,9 @@
   --dl-soft-sun: #392d18;
   --dl-soft-pink: #3a1f38;
   --dl-soft-ink: #232b47;
+  --dl-glass-bar: rgba(14, 19, 36, 0.78);
+  --dl-glass-sheet: rgba(20, 26, 46, 0.9);
+  --dl-hairline: rgba(255, 255, 255, 0.09);
   --dl-shadow: 0 1px 2px rgba(0, 0, 0, 0.3), 0 18px 36px -24px rgba(0, 0, 0, 0.8);
 }
 /* White utilities mean "card" or "switch pill" in the app, but stay white on
@@ -666,3 +672,65 @@ html::-webkit-scrollbar, body::-webkit-scrollbar, .dl *::-webkit-scrollbar { dis
 @media (prefers-reduced-motion: reduce) {
   .dl-breath, .dl-sway, .dl-mill, .dl-birds2, .dl-flap { animation: none; }
 }
+
+/* ── Apple-inspired mobile architecture & touch polish ────────────────── */
+.dl {
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+}
+
+.dl-scroll {
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior-y: contain;
+}
+
+.dl-glass-bar {
+  background: var(--dl-glass-bar);
+  backdrop-filter: blur(24px) saturate(180%);
+  -webkit-backdrop-filter: blur(24px) saturate(180%);
+  border-color: var(--dl-hairline);
+}
+
+.dl-glass-sheet {
+  background: var(--dl-glass-sheet);
+  backdrop-filter: blur(28px) saturate(185%);
+  -webkit-backdrop-filter: blur(28px) saturate(185%);
+  border-color: var(--dl-hairline);
+}
+
+/* Disable sticky hover lifts on touch devices */
+@media (hover: none) {
+  .dl .dl-btn:hover:not(:disabled),
+  .dl .dl-row:hover,
+  .dl .dl-chip:hover,
+  .dl button:hover > .dl-hop-icon,
+  .dl .dl-tile:hover .dl-hop-icon {
+    transform: none;
+    box-shadow: none;
+  }
+}
+
+/* Comfortable touch targets & prevent mobile auto-zoom on inputs */
+@media (max-width: 767px) {
+  .dl {
+    --dl-radius: 20px;
+  }
+  .dl-input {
+    font-size: 16px;
+    min-height: 44px;
+    border-radius: 14px;
+  }
+  .dl-btn:not(.dl-btn-sm) {
+    min-height: 44px;
+  }
+  .dl-card {
+    border-radius: 20px;
+  }
+}
+
+/* Ensure DayDial scales fluidly inside narrow mobile containers */
+.dl-dial-fluid > div {
+  max-width: 100%;
+  max-height: 100%;
+}
+

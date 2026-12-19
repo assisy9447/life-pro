@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0F172A" />
+      <stop offset="52%" stop-color="#1E3A8A" />
+      <stop offset="100%" stop-color="#4338CA" />
+    </linearGradient>
+    <radialGradient id="glow" cx="60%" cy="36%" r="42%">
+      <stop offset="0%" stop-color="#93C5FD" stop-opacity="0.48" />
+      <stop offset="58%" stop-color="#60A5FA" stop-opacity="0.12" />
+      <stop offset="100%" stop-color="#1E3A8A" stop-opacity="0" />
+    </radialGradient>
+    <linearGradient id="arc" x1="15%" y1="80%" x2="85%" y2="20%">
+      <stop offset="0%" stop-color="#BFDBFE" stop-opacity="0.92" />
+      <stop offset="100%" stop-color="#FFFFFF" stop-opacity="1" />
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" fill="url(#bg)" />
+  <rect width="512" height="512" fill="url(#glow)" />
+  <!-- Mark scaled strictly inside central 66% safe zone for Android adaptive maskable icons -->
+  <g transform="translate(256 256) scale(0.72) translate(-256 -256)">
+    <circle cx="256" cy="256" r="144" fill="none" stroke="#FFFFFF" stroke-opacity="0.18" stroke-width="20" />
+    <path d="M 118 298 A 144 144 0 1 1 394 298" fill="none" stroke="url(#arc)" stroke-width="24" stroke-linecap="round" />
+    <line x1="112" y1="304" x2="400" y2="304" stroke="#E0E7FF" stroke-opacity="0.9" stroke-width="16" stroke-linecap="round" />
+    <circle cx="338" cy="138" r="26" fill="#FFFFFF" />
+    <circle cx="338" cy="138" r="44" fill="#93C5FD" fill-opacity="0.28" />
+  </g>
+</svg>

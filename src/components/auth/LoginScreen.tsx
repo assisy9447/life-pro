@@ -60,7 +60,7 @@ export default function LoginScreen() {
         type="button"
         onClick={toggleTheme}
         aria-label={dark ? "Switch to light mode" : "Switch to dark mode"}
-        className="fixed top-4 right-4 z-10 flex h-10 w-10 items-center justify-center rounded-full border transition-colors hover:bg-[var(--dl-surface-2)]"
+        className="fixed top-[max(16px,env(safe-area-inset-top))] right-[max(16px,env(safe-area-inset-right))] z-10 flex h-11 w-11 items-center justify-center rounded-full border transition-colors hover:bg-[var(--dl-surface-2)]"
         style={{
           background: "var(--dl-surface)",
           borderColor: "var(--dl-line)",
@@ -74,16 +74,19 @@ export default function LoginScreen() {
         initial={{ opacity: 0, y: 18, scale: 0.96 }}
         animate={{ opacity: 1, y: 0, scale: 1 }}
         transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
-        className="relative z-10 w-full max-w-[420px] rounded-[28px] border p-7 shadow-2xl sm:p-9"
-        style={{
-          background: "var(--dl-surface)",
-          borderColor: "var(--dl-line)",
-        }}
+        className="dl-glass-sheet relative z-10 w-full max-w-[420px] rounded-[28px] border p-7 shadow-2xl sm:p-9"
       >
-        <p className="text-[11px] font-semibold tracking-[0.2em] text-[var(--dl-ink-3)] uppercase">
-          Dayline
-        </p>
-        <h1 className="dl-display mt-2 text-[42px] leading-[1.03] tracking-[-0.02em] text-[var(--dl-ink)] sm:text-[48px]">
+        <div className="mb-4 flex items-center gap-2.5">
+          <img
+            src="/pwa-192x192.png"
+            alt="Dayline app icon"
+            className="h-10 w-10 rounded-[12px] shadow-md"
+          />
+          <p className="text-[11.5px] font-semibold tracking-[0.2em] text-[var(--dl-ink-3)] uppercase">
+            Dayline
+          </p>
+        </div>
+        <h1 className="dl-display text-[clamp(2.2rem,10vw,3rem)] leading-[1.03] tracking-[-0.02em] text-[var(--dl-ink)]">
           Your calm day, waiting.
         </h1>
         <p className="mt-3 text-[14px] leading-relaxed text-[var(--dl-ink-3)]">

@@ -457,24 +457,25 @@ export default function BookCameraScanner({
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
           onClick={onClose}
-          className="fixed inset-0 z-[85] flex items-center justify-center bg-black/65 p-3 backdrop-blur-sm sm:p-5"
+          className="fixed inset-0 z-[85] flex items-end justify-center bg-black/65 p-0 backdrop-blur-sm sm:items-center sm:p-5"
         >
           <motion.div
             role="dialog"
             aria-modal="true"
             aria-label="Scan book ISBN barcode"
-            initial={{ opacity: 0, scale: 0.92, y: 18 }}
+            initial={{ opacity: 0, scale: 0.96, y: 36 }}
             animate={{ opacity: 1, scale: 1, y: 0 }}
-            exit={{ opacity: 0, scale: 0.95, y: 12 }}
-            transition={{ type: "spring", stiffness: 360, damping: 28 }}
+            exit={{ opacity: 0, scale: 0.96, y: 28 }}
+            transition={{ type: "spring", stiffness: 360, damping: 32 }}
             onClick={(e) => e.stopPropagation()}
-            className="flex max-h-[92vh] w-full max-w-[540px] flex-col overflow-hidden rounded-[28px] border shadow-2xl"
+            className="flex max-h-[92dvh] w-full max-w-[540px] flex-col overflow-hidden rounded-t-[28px] border pb-[env(safe-area-inset-bottom)] shadow-2xl sm:rounded-[28px] sm:pb-0"
             style={{
               background: "var(--dl-surface)",
               borderColor: "var(--dl-line)",
               color: "var(--dl-ink)",
             }}
           >
+            <div className="mx-auto mt-2.5 h-1.5 w-10 shrink-0 rounded-full bg-[var(--dl-line-2)] sm:hidden" />
             {/* Header */}
             <div
               className="flex items-center justify-between gap-3 border-b px-5 py-3.5"

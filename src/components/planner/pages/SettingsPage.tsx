@@ -23,6 +23,7 @@ import { resetDay } from "../store";
 import { RESETTERS } from "../kv";
 import { toggleTheme, useTheme } from "../theme";
 import GoogleHealthConnect from "./GoogleHealthConnect";
+import PWAInstallButton from "../../pwa/PWAInstallButton";
 
 interface AuthStatusResponse {
   configured: boolean;
@@ -184,6 +185,9 @@ export default function SettingsPage({ onClearAll }: { onClearAll: () => void })
           </div>
         </section>
       )}
+
+      {/* Install Android App / PWA */}
+      <PWAInstallButton variant="card" />
 
       {/* Google Health OAuth & Server Secrets Status */}
       <section

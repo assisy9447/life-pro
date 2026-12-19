@@ -320,7 +320,7 @@ function LedgerProWorkspace() {
         </div>
 
         <nav
-          className="glass-rail flex flex-wrap items-center gap-1 rounded-2xl p-1"
+          className="glass-rail flex max-w-full flex-nowrap items-center gap-1 overflow-x-auto rounded-2xl p-1"
           aria-label="Ledger Pro views"
         >
           {LP_TABS.map(({ id, label, Icon }) => {
@@ -330,7 +330,7 @@ function LedgerProWorkspace() {
                 key={id}
                 type="button"
                 onClick={() => setActiveTab(id)}
-                className={`flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-semibold transition-all ${
+                className={`flex min-h-[36px] shrink-0 items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-semibold whitespace-nowrap transition-all ${
                   on
                     ? "bg-accent text-white shadow-sm"
                     : "text-slate-600 hover:bg-slate-900/5 hover:text-slate-950 dark:text-slate-300 dark:hover:bg-white/10 dark:hover:text-white"
