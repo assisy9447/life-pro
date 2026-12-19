@@ -20,7 +20,6 @@ import {
   Plus,
   RotateCcw,
   Scale,
-  ShoppingBasket,
   Trash2,
   Utensils,
   Waves,
@@ -38,7 +37,6 @@ import {
   computeSleepScore,
   healthStore,
   normalizeHealth,
-  PLATE_GOAL,
   sleepHours,
   stressLabel,
   type FoodEntry,
@@ -57,13 +55,6 @@ const MUSCLE_META: { id: Muscle; label: string; color: string }[] = [
   { id: "core", label: "Core", color: "#0fbf83" },
   { id: "back", label: "Upper back", color: "#4aaef5" },
   { id: "legs", label: "Legs", color: "#768bff" },
-];
-
-const PLATE_META: { key: keyof typeof PLATE_GOAL; label: string; color: string; bg: string }[] = [
-  { key: "veg", label: "Vegetables", color: "#0fbf83", bg: "rgba(15,191,131,0.18)" },
-  { key: "protein", label: "Protein", color: "#e5486a", bg: "rgba(229,72,106,0.18)" },
-  { key: "grains", label: "Grains", color: "#f5a700", bg: "rgba(245,167,0,0.18)" },
-  { key: "fruit", label: "Fruit", color: "#8a6bff", bg: "rgba(138,107,255,0.18)" },
 ];
 
 const QUICK_WORKOUTS: { type: WorkoutType; label: string; mins: number; kcal: number; steps: number; color: string; Icon: typeof Activity }[] = [
@@ -1053,218 +1044,6 @@ export function SleepWidget({ h }: { h: HealthState }) {
           })}
         </svg>
       </div>
-    </Panel>
-  );
-}
-
-/* ── 5. Today's Plate (Interactive 4-quadrant SVG) ───────────────── */
-export function PlateWidget({ h }: { h: HealthState }) {
-  const [hoverKey, setHoverKey] = useState<keyof typeof PLATE_GOAL | null>(null);
-  const totalPortions = PLATE_META.reduce((n, p) => n + h.plate[p.key], 0);
-  const totalGoal = PLATE_META.reduce((n, p) => n + PLATE_GOAL[p.key], 0);
-  const pct = totalGoal > 0 ? Math.round((totalPortions / totalGoal) * 100) : 0;
-
-  const bump = (k: keyof typeof PLATE_GOAL, delta: number, e?: React.MouseEvent) => {
-    const next = Math.max(0, Math.min(PLATE_GOAL[k] + 2, h.plate[k] + delta));
-    if (delta > 0 && e && next === PLATE_GOAL[k]) burst(e.clientX, e.clientY, { count: 10, word: cheer() });
-    patchHealth((s) => ({ ...s, plate: { ...s.plate, [k]: next } }));
-  };
-
-  // Quadrants: TR=veg, BR=protein, BL=grains, TL=fruit
-  const quads: { key: keyof typeof PLATE_GOAL; path: string; cx: number; cy: number }[] = [
-    { key: "veg", path: "M90,90 L90,22 A68,68 0 0,1 158,90 Z", cx: 118, cy: 62 },
-    { key: "protein", path: "M90,90 L158,90 A68,68 0 0,1 90,158 Z", cx: 118, cy: 118 },
-    { key: "grains", path: "M90,90 L90,158 A68,68 0 0,1 22,90 Z", cx: 62, cy: 118 },
-    { key: "fruit", path: "M90,90 L22,90 A68,68 0 0,1 90,22 Z", cx: 62, cy: 62 },
-  ];
-
-  return (
-    <Panel>
-      <PanelHead icon={Utensils} tone="sun" title="Today's plate" sub={`${totalPortions} of ${totalGoal} portions · tap the plate to add one`} />
-      <div className="flex flex-1 flex-col items-center gap-6 sm:flex-row">
-        <svg viewBox="0 0 180 180" className="h-[188px] w-[188px] shrink-0">
-          {/* Outer rim */}
-          <circle cx="90" cy="90" r="80" fill="var(--dl-surface-2)" stroke="var(--dl-line-2)" strokeWidth="2.5" />
-          <circle cx="90" cy="90" r="70" fill="var(--dl-plate)" stroke="var(--dl-line)" strokeWidth="1.5" />
-
-          {quads.map((q) => {
-            const meta = PLATE_META.find((m) => m.key === q.key)!;
-            const val = h.plate[q.key];
-            const goal = PLATE_GOAL[q.key];
-            const fillRatio = Math.min(1, val / goal);
-            const on = hoverKey === q.key;
-            return (
-              <g
-                key={q.key}
-                className="cursor-pointer transition-transform duration-200"
-                style={{ transformOrigin: "90px 90px", transform: on ? "scale(1.04)" : "scale(1)" }}
-                onMouseEnter={() => setHoverKey(q.key)}
-                onMouseLeave={() => setHoverKey(null)}
-                onClick={(e) => bump(q.key, 1, e)}
-              >
-                <path d={q.path} fill={meta.bg} stroke="var(--dl-plate)" strokeWidth="3" />
-                {fillRatio > 0 && (
-                  <path
-                    d={q.path}
-                    fill={meta.color}
-                    opacity={0.85}
-                    style={{
-                      transformOrigin: "90px 90px",
-                      transform: `scale(${0.42 + fillRatio * 0.58})`,
-                      transition: "transform 0.35s cubic-bezier(0.22,1,0.36,1)",
-                    }}
-                  />
-                )}
-                {fillRatio > 0 && <circle cx={q.cx} cy={q.cy} r="3.5" fill="#fff" opacity="0.85" />}
-              </g>
-            );
-          })}
-
-          {/* Center percentage */}
-          <circle cx="90" cy="90" r="24" fill="var(--dl-surface)" stroke="var(--dl-line-2)" strokeWidth="2" />
-          <text x="90" y="95" textAnchor="middle" fontSize="13.5" fontWeight="700" fill="var(--dl-ink)" className="tabular-nums">
-            {pct}%
-          </text>
-        </svg>
-
-        <div className="w-full flex-1 space-y-3.5">
-          {PLATE_META.map((p) => {
-            const val = h.plate[p.key];
-            const goal = PLATE_GOAL[p.key];
-            const on = hoverKey === p.key;
-            return (
-              <div
-                key={p.key}
-                onMouseEnter={() => setHoverKey(p.key)}
-                onMouseLeave={() => setHoverKey(null)}
-                className="cursor-pointer rounded-xl px-2 py-1 transition-colors"
-                style={{ background: on ? "var(--dl-surface-2)" : "transparent" }}
-                onClick={(e) => bump(p.key, 1, e)}
-              >
-                <div className="mb-1 flex items-center justify-between text-[12.5px]">
-                  <span className="inline-flex items-center gap-2 font-semibold">
-                    <span className="h-2.5 w-2.5 rounded-full" style={{ background: p.color }} />
-                    {p.label}
-                  </span>
-                  <span className="font-semibold text-[var(--dl-ink-2)] tabular-nums">
-                    {val}/{goal}
-                  </span>
-                </div>
-                <div className="h-1.5 overflow-hidden rounded-full bg-[var(--dl-track)]">
-                  <motion.div
-                    initial={{ width: 0 }}
-                    animate={{ width: `${Math.min(100, (val / goal) * 100)}%` }}
-                    className="h-full rounded-full"
-                    style={{ background: p.color }}
-                  />
-                </div>
-              </div>
-            );
-          })}
-        </div>
-      </div>
-    </Panel>
-  );
-}
-
-/* ── 6. This Week's Meals & Auto Grocery List ────────────────────── */
-export function MealsWidget({ h }: { h: HealthState }) {
-  const [newMeal, setNewMeal] = useState("");
-  const [newItems, setNewItems] = useState("");
-  const groceries = Array.from(new Set(h.meals.filter((m) => m.on).flatMap((m) => m.items))).sort();
-  const boughtSet = new Set(h.bought);
-  const boughtCount = groceries.filter((g) => boughtSet.has(g)).length;
-
-  const toggleItem = (item: string) => {
-    patchHealth((s) => ({
-      ...s,
-      bought: s.bought.includes(item) ? s.bought.filter((x) => x !== item) : [...s.bought, item],
-    }));
-  };
-
-  const addMeal = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!newMeal.trim()) return;
-    const items = newItems
-      .split(",")
-      .map((x) => x.trim())
-      .filter(Boolean);
-    patchHealth((s) => ({
-      ...s,
-      meals: [...s.meals, { id: uid(), day: s.meals.length % 7, name: newMeal.trim(), items: items.length ? items : [newMeal.trim()], on: true }],
-    }));
-    setNewMeal("");
-    setNewItems("");
-  };
-
-  return (
-    <Panel>
-      <PanelHead
-        icon={ShoppingBasket}
-        tone="green"
-        title="This week's meals"
-        sub="Tap a meal to add it to the list"
-        right={
-          <span className="rounded-full px-3 py-1 text-[11.5px] font-semibold tabular-nums" style={{ background: "var(--dl-surface-2)", color: "var(--dl-ink-2)" }}>
-            {boughtCount}/{groceries.length} in basket
-          </span>
-        }
-      />
-
-      {/* Horizontal day meal cards */}
-      <div className="dl-hscroll mb-4 flex gap-2 overflow-x-auto pb-1">
-        {h.meals.length === 0 && (
-          <p className="py-3 text-[13px] text-[var(--dl-ink-3)]">No meals planned yet. Add one below.</p>
-        )}
-        {h.meals.map((m) => (
-          <button
-            key={m.id}
-            onClick={() => patchHealth((s) => ({ ...s, meals: s.meals.map((x) => (x.id === m.id ? { ...x, on: !x.on } : x)) }))}
-            className="flex min-w-[106px] shrink-0 flex-col rounded-[14px] border px-3 py-2.5 text-left transition-all duration-150 hover:-translate-y-0.5"
-            style={{
-              borderColor: m.on ? "color-mix(in srgb, var(--dl-mint) 40%, transparent)" : "var(--dl-line)",
-              background: m.on ? "var(--dl-soft-green)" : "var(--dl-surface-2)",
-            }}
-          >
-            <span className="text-[10px] font-bold tracking-[0.12em] uppercase" style={{ color: m.on ? "var(--dl-tone-green)" : "var(--dl-ink-3)" }}>
-              {DAYS[m.day % 7]}
-            </span>
-            <span className="mt-1 line-clamp-2 text-[12.5px] leading-tight font-semibold">{m.name}</span>
-          </button>
-        ))}
-      </div>
-
-      {/* Auto-generated 2-column grocery list */}
-      <Eyebrow className="mb-2">Grocery list · made from the plan</Eyebrow>
-      {groceries.length === 0 ? (
-        <p className="py-4 text-[13px] text-[var(--dl-ink-3)]">Tap a meal above to populate your shopping list.</p>
-      ) : (
-        <div className="grid grid-cols-2 gap-x-4 gap-y-2">
-          {groceries.map((item) => {
-            const on = boughtSet.has(item);
-            return (
-              <button
-                key={item}
-                onClick={() => toggleItem(item)}
-                className="flex items-center gap-2.5 py-0.5 text-left text-[13px] transition-opacity hover:opacity-85"
-              >
-                <span className="dl-check !h-[18px] !w-[18px] shrink-0" data-on={on}>
-                  {on && <Check className="h-3 w-3" strokeWidth={3} />}
-                </span>
-                <span className={`truncate ${on ? "text-[var(--dl-ink-3)] line-through" : "text-[var(--dl-ink)]"}`}>{item}</span>
-              </button>
-            );
-          })}
-        </div>
-      )}
-
-      <form onSubmit={addMeal} className="mt-auto grid gap-2 pt-4 sm:grid-cols-[1fr_1.3fr_auto]">
-        <input className="dl-input h-9" placeholder="Add a meal…" value={newMeal} onChange={(e) => setNewMeal(e.target.value)} />
-        <input className="dl-input h-9" placeholder="Ingredients (comma separated)" value={newItems} onChange={(e) => setNewItems(e.target.value)} />
-        <button className="dl-btn dl-btn-sm dl-btn-primary h-9 px-3.5" disabled={!newMeal.trim()}>
-          Add
-        </button>
-      </form>
     </Panel>
   );
 }

@@ -21,9 +21,7 @@ import {
   FoodWidget,
   GymWidget,
   HeartRateWidget,
-  MealsWidget,
   MedsWidget,
-  PlateWidget,
   SleepWidget,
   StepsWidget,
   StressWidget,
@@ -187,10 +185,6 @@ export default function HealthPage({ now }: { now: Date }) {
         return <StepsWidget h={h} now={now} />;
       case "sleep":
         return <SleepWidget h={h} />;
-      case "plate":
-        return <PlateWidget h={h} />;
-      case "meals":
-        return <MealsWidget h={h} />;
       case "energy":
         return <EnergyScoreWidget h={h} />;
       case "activity":

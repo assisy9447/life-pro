@@ -15,8 +15,6 @@ export type WidgetId =
   | "gym"
   | "steps"
   | "sleep"
-  | "plate"
-  | "meals"
   | "energy"
   | "activity"
   | "heartRate"
@@ -41,8 +39,6 @@ export const WIDGET_META: WidgetMeta[] = [
   { id: "gym", title: "Gym & muscles", desc: "Sets, 60s rest timer, quick workouts, and hoverable muscle map", category: "activity", span: "twoThird" },
   { id: "steps", title: "Steps trail", desc: "Lighthouse hill trail and 7-day rounded step bars", category: "activity", span: "half" },
   { id: "sleep", title: "Sleep arc", desc: "Draggable moon & sun arc and 7-night starry constellation", category: "wellness", span: "half" },
-  { id: "plate", title: "Today's plate", desc: "Interactive 4-quadrant portion plate and category bars", category: "wellness", span: "half" },
-  { id: "meals", title: "This week's meals", desc: "Day meal cards and auto-generated grocery checklist", category: "wellness", span: "half" },
   { id: "energy", title: "Energy score", desc: "Samsung Health readiness gauge from sleep, activity, water & stress", category: "wellness", span: "half" },
   { id: "activity", title: "Daily activity", desc: "Three-ring heart for steps, active time, and active calories", category: "activity", span: "half" },
   { id: "heartRate", title: "Heart rate", desc: "BPM readout, resting rate, range bar, and hourly curve", category: "vitals", span: "half" },
