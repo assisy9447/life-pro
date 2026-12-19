@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import {
   Bookmark,
@@ -10,8 +10,11 @@ import {
   Check,
   Flame,
   Layers,
+  Loader2,
   Play,
   Plus,
+  ScanBarcode,
+  Search,
   Star,
   Target,
   Trash2,
@@ -34,6 +37,8 @@ import {
   type Book,
   type BookStatus,
 } from "../data/library";
+import BookCameraScanner, { type ScannedBookPayload } from "./BookCameraScanner";
+import { fetchBookDetails, getOpenLibraryCoverUrl, upgradeToHttps } from "../data/bookLookup";
 
 /* Rich deep book-spine gradients matching the screenshot palette */
 const SPINE_STYLE: Record<Tone, { bg: string; cap: string; text: string }> = {
@@ -75,7 +80,7 @@ function readingStreak(heat: number[]) {
   return n;
 }
 
-/** Book cover using hosted webp with graceful illustrated SVG fallback */
+/** Book cover preferring saved Google Books / Open Library HTTPS URL, with graceful fallback chain */
 function BookCover({
   book,
   className = "h-[200px] w-[138px]",
@@ -85,15 +90,35 @@ function BookCover({
   className?: string;
   compact?: boolean;
 }) {
-  const [failed, setFailed] = useState(false);
-  const src = hasCover(book.id) ? `https://smartduke.studio/demo/dayline/covers/${book.id}.webp` : null;
+  const primarySrc =
+    upgradeToHttps(book.coverUrl) ||
+    book.cover ||
+    (hasCover(book.id) ? `https://smartduke.studio/demo/dayline/covers/${book.id}.webp` : undefined);
+  const openLibraryFallback = getOpenLibraryCoverUrl(book.isbn);
+  const secondarySrc =
+    openLibraryFallback && openLibraryFallback !== primarySrc ? openLibraryFallback : undefined;
 
-  if (src && !failed) {
+  const [stage, setStage] = useState<"primary" | "secondary" | "none">("primary");
+
+  useEffect(() => {
+    setStage(primarySrc ? "primary" : secondarySrc ? "secondary" : "none");
+  }, [primarySrc, secondarySrc]);
+
+  const activeSrc =
+    stage === "primary" ? primarySrc : stage === "secondary" ? secondarySrc : undefined;
+
+  if (activeSrc) {
     return (
       <img
-        src={src}
+        src={activeSrc}
         alt={book.title}
-        onError={() => setFailed(true)}
+        onError={() => {
+          if (stage === "primary" && secondarySrc) {
+            setStage("secondary");
+          } else {
+            setStage("none");
+          }
+        }}
         className={`shrink-0 rounded-xl object-cover shadow-lg ${className}`}
         draggable={false}
       />
@@ -116,14 +141,103 @@ function BookCover({
   );
 }
 
+function FormCoverPreview({
+  title,
+  coverUrl,
+  fallbackCoverUrl,
+}: {
+  title: string;
+  coverUrl?: string;
+  fallbackCoverUrl?: string;
+}) {
+  const [stage, setStage] = useState<"primary" | "fallback" | "none">("primary");
+
+  useEffect(() => {
+    setStage(coverUrl ? "primary" : fallbackCoverUrl ? "fallback" : "none");
+  }, [coverUrl, fallbackCoverUrl]);
+
+  const src = stage === "primary" ? coverUrl : stage === "fallback" ? fallbackCoverUrl : undefined;
+
+  if (src) {
+    return (
+      <img
+        src={src}
+        alt={title || "Cover preview"}
+        onError={() => {
+          if (stage === "primary" && fallbackCoverUrl && fallbackCoverUrl !== coverUrl) {
+            setStage("fallback");
+          } else {
+            setStage("none");
+          }
+        }}
+        className="h-[108px] w-[74px] shrink-0 rounded-lg object-cover shadow-md ring-1 ring-white/10"
+      />
+    );
+  }
+
+  return (
+    <div
+      className="flex h-[108px] w-[74px] shrink-0 flex-col items-center justify-center gap-1 rounded-lg border p-2 text-center text-[10px] text-[var(--dl-ink-3)]"
+      style={{ background: "var(--dl-surface)", borderColor: "var(--dl-line)" }}
+    >
+      <BookOpen className="h-4.5 w-4.5 opacity-60" />
+      <span className="line-clamp-2 leading-tight">{title || "Cover"}</span>
+    </div>
+  );
+}
+
+function SpineCoverAccent({ book }: { book: Book }) {
+  const src = upgradeToHttps(book.coverUrl) || book.cover;
+  const fallback = getOpenLibraryCoverUrl(book.isbn);
+  const [stage, setStage] = useState<"primary" | "fallback" | "none">(() =>
+    src ? "primary" : fallback ? "fallback" : "none",
+  );
+
+  useEffect(() => {
+    setStage(src ? "primary" : fallback ? "fallback" : "none");
+  }, [src, fallback]);
+
+  const active = stage === "primary" ? src : stage === "fallback" ? fallback : undefined;
+  if (!active || !src) return null;
+
+  return (
+    <>
+      <img
+        src={active}
+        alt=""
+        aria-hidden
+        onError={() => {
+          if (stage === "primary" && fallback && fallback !== src) setStage("fallback");
+          else setStage("none");
+        }}
+        className="pointer-events-none absolute inset-0 h-full w-full object-cover opacity-30 transition-opacity duration-200 group-hover:opacity-45"
+        draggable={false}
+      />
+      <span
+        aria-hidden
+        className="pointer-events-none absolute inset-0 bg-gradient-to-b from-black/35 via-black/45 to-black/60"
+      />
+    </>
+  );
+}
+
 export default function LibraryPage() {
   const lib = libraryStore.use() ?? libraryStore.get();
   const [filter, setFilter] = useState<"all" | BookStatus>("all");
   const [openBookId, setOpenBookId] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
+  const [scanOpen, setScanOpen] = useState(false);
+  const [scanMode, setScanMode] = useState<"save" | "fill">("save");
+  const [lookupQuery, setLookupQuery] = useState("");
+  const [fetchingBook, setFetchingBook] = useState(false);
+  const [lookupError, setLookupError] = useState<string | null>(null);
   const [newTitle, setNewTitle] = useState("");
   const [newAuthor, setNewAuthor] = useState("");
+  const [newIsbn, setNewIsbn] = useState("");
   const [newPages, setNewPages] = useState("280");
+  const [newCoverUrl, setNewCoverUrl] = useState<string | undefined>(undefined);
+  const [newFallbackCoverUrl, setNewFallbackCoverUrl] = useState<string | undefined>(undefined);
+  const [newStatus, setNewStatus] = useState<BookStatus>("want");
   const [hoverDay, setHoverDay] = useState<number | null>(null);
   const [hoverHeat, setHoverHeat] = useState<number | null>(null);
   const [dragIdx, setDragIdx] = useState<number | null>(null);
@@ -169,29 +283,111 @@ export default function LibraryPage() {
   finishDate.setDate(now.getDate() + estDays);
   const chapter = current ? Math.max(1, Math.round((current.page / Math.max(1, current.pages)) * 24)) : 1;
 
-  const addBook = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!newTitle.trim()) return;
+  const resetAddForm = () => {
+    setLookupQuery("");
+    setLookupError(null);
+    setNewTitle("");
+    setNewAuthor("");
+    setNewIsbn("");
+    setNewPages("280");
+    setNewCoverUrl(undefined);
+    setNewFallbackCoverUrl(undefined);
+    setNewStatus("want");
+  };
+
+  const handleFetchDetails = async () => {
+    const q = lookupQuery.trim() || newIsbn.trim() || newTitle.trim();
+    if (!q) {
+      setLookupError("Enter a book name or 10-/13-digit ISBN first.");
+      return;
+    }
+    setFetchingBook(true);
+    setLookupError(null);
+    try {
+      const result = await fetchBookDetails(q);
+      setNewTitle(result.title);
+      setNewAuthor(result.author);
+      setNewIsbn(result.isbn || "");
+      if (result.pageCount) setNewPages(String(result.pageCount));
+      setNewCoverUrl(result.coverUrl);
+      setNewFallbackCoverUrl(result.fallbackCoverUrl);
+    } catch (err) {
+      setLookupError(err instanceof Error ? err.message : "Could not fetch book details.");
+    } finally {
+      setFetchingBook(false);
+    }
+  };
+
+  const insertBookRecord = (payload: ScannedBookPayload) => {
     const id = uid();
     const tones: Tone[] = ["blue", "coral", "green", "violet", "sky", "sun", "pink"];
-    const b: Book = {
+    const todayStr = new Date().toLocaleDateString("en-GB", { day: "numeric", month: "short" });
+    const newBook: Book = {
       id,
-      title: newTitle.trim(),
-      author: newAuthor.trim() || "Unknown",
-      pages: Math.max(40, Number(newPages) || 280),
-      page: 0,
-      status: "want",
+      title: payload.title,
+      author: payload.author,
+      pages: payload.pages,
+      page: payload.status === "read" ? payload.pages : 0,
+      status: payload.status,
       tone: tones[lib.books.length % tones.length],
       motif: "moon",
       rating: 0,
       notes: "",
       h: 0.68 + (lib.books.length % 4) * 0.08,
       w: 44,
+      finished: payload.status === "read" ? todayStr : undefined,
+      isbn: payload.isbn,
+      coverUrl: payload.coverUrl,
     };
-    libraryStore.update((s) => ({ ...s, books: [...s.books, b], queue: [...s.queue, id] }));
-    setNewTitle("");
-    setNewAuthor("");
+    libraryStore.update((s) => {
+      if (payload.status === "reading") {
+        const prev = s.currentId;
+        const queue = prev ? [prev, ...s.queue.filter((q) => q !== id)] : s.queue;
+        return {
+          ...s,
+          currentId: id,
+          queue,
+          books: [
+            ...s.books.map((x) => (x.id === prev ? { ...x, status: "want" as const } : x)),
+            newBook,
+          ],
+        };
+      }
+      if (payload.status === "read") {
+        return { ...s, books: [...s.books, newBook] };
+      }
+      return { ...s, books: [...s.books, newBook], queue: [id, ...s.queue] };
+    });
+  };
+
+  const addBook = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!newTitle.trim()) return;
+    insertBookRecord({
+      title: newTitle.trim(),
+      author: newAuthor.trim() || "Unknown",
+      pages: Math.max(20, Number(newPages) || 280),
+      status: newStatus,
+      isbn: newIsbn.trim() || undefined,
+      coverUrl: newCoverUrl || newFallbackCoverUrl,
+    });
+    resetAddForm();
     setAdding(false);
+  };
+
+  const handleScannerResult = (payload: ScannedBookPayload) => {
+    if (scanMode === "fill") {
+      setNewTitle(payload.title);
+      setNewAuthor(payload.author);
+      setNewIsbn(payload.isbn || "");
+      setNewPages(String(payload.pages || 280));
+      setNewCoverUrl(payload.coverUrl);
+      setNewFallbackCoverUrl(getOpenLibraryCoverUrl(payload.isbn));
+      setLookupError(null);
+      setAdding(true);
+      return;
+    }
+    insertBookRecord(payload);
   };
 
   const removeBook = (id: string) => {
@@ -569,6 +765,19 @@ export default function LibraryPage() {
                 })}
               </div>
               <motion.button
+                type="button"
+                whileHover={{ scale: 1.04 }}
+                whileTap={{ scale: 0.96 }}
+                className="dl-btn dl-btn-sm dl-btn-ghost h-8 whitespace-nowrap"
+                onClick={() => {
+                  setScanMode("save");
+                  setScanOpen(true);
+                }}
+                title="Scan an ISBN barcode with your camera"
+              >
+                <ScanBarcode className="h-3.5 w-3.5" /> Scan Barcode
+              </motion.button>
+              <motion.button
                 whileHover={{ scale: 1.04 }}
                 whileTap={{ scale: 0.96 }}
                 className="dl-btn dl-btn-sm dl-btn-primary h-8"
@@ -587,32 +796,134 @@ export default function LibraryPage() {
               animate={{ opacity: 1, height: "auto" }}
               exit={{ opacity: 0, height: 0 }}
               onSubmit={addBook}
-              className="mb-4 grid gap-2 overflow-hidden rounded-2xl bg-[var(--dl-surface-2)] p-3 sm:grid-cols-[1.4fr_1fr_96px_auto]"
+              className="mb-4 overflow-hidden rounded-2xl border bg-[var(--dl-surface-2)] p-3.5"
+              style={{ borderColor: "var(--dl-line)" }}
             >
-              <input
-                className="dl-input h-9"
-                placeholder="Book title"
-                value={newTitle}
-                onChange={(e) => setNewTitle(e.target.value)}
-                autoFocus
-              />
-              <input
-                className="dl-input h-9"
-                placeholder="Author"
-                value={newAuthor}
-                onChange={(e) => setNewAuthor(e.target.value)}
-              />
-              <input
-                type="number"
-                min={20}
-                className="dl-input h-9 [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
-                placeholder="Pages"
-                value={newPages}
-                onChange={(e) => setNewPages(e.target.value)}
-              />
-              <button className="dl-btn dl-btn-sm dl-btn-primary h-9 px-4" disabled={!newTitle.trim()}>
-                Save
-              </button>
+              {/* Search / Fetch / Scan row */}
+              <div className="flex flex-wrap items-center gap-2 pb-3 border-b" style={{ borderColor: "var(--dl-line)" }}>
+                <div className="relative min-w-[180px] flex-1">
+                  <Search className="pointer-events-none absolute top-1/2 left-3 h-3.5 w-3.5 -translate-y-1/2 text-[var(--dl-ink-3)]" />
+                  <input
+                    className="dl-input h-9 w-full pl-9 text-[13px]"
+                    placeholder="Search by ISBN-10/13 or book name…"
+                    value={lookupQuery}
+                    onChange={(e) => {
+                      setLookupQuery(e.target.value);
+                      if (lookupError) setLookupError(null);
+                    }}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter") {
+                        e.preventDefault();
+                        void handleFetchDetails();
+                      }
+                    }}
+                  />
+                </div>
+                <button
+                  type="button"
+                  onClick={() => void handleFetchDetails()}
+                  disabled={fetchingBook}
+                  className="dl-btn dl-btn-sm dl-btn-primary h-9 whitespace-nowrap px-3.5 disabled:opacity-60"
+                >
+                  {fetchingBook ? (
+                    <>
+                      <Loader2 className="h-3.5 w-3.5 animate-spin" /> Fetching…
+                    </>
+                  ) : (
+                    "Fetch Details"
+                  )}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setScanMode("fill");
+                    setScanOpen(true);
+                  }}
+                  className="dl-btn dl-btn-sm dl-btn-ghost h-9 whitespace-nowrap px-3.5"
+                >
+                  <ScanBarcode className="h-3.5 w-3.5" /> Scan Barcode
+                </button>
+              </div>
+
+              {lookupError && (
+                <p role="alert" className="mt-2.5 text-[12px] font-medium text-rose-500">
+                  {lookupError}
+                </p>
+              )}
+
+              {/* Cover preview + editable fields */}
+              <div className="mt-3 flex flex-col gap-3 sm:flex-row sm:items-start">
+                <FormCoverPreview
+                  title={newTitle}
+                  coverUrl={newCoverUrl}
+                  fallbackCoverUrl={newFallbackCoverUrl}
+                />
+
+                <div className="flex-1 space-y-2.5">
+                  <div className="grid gap-2 sm:grid-cols-[1.4fr_1fr]">
+                    <input
+                      className="dl-input h-9"
+                      placeholder="Book title"
+                      value={newTitle}
+                      onChange={(e) => setNewTitle(e.target.value)}
+                      autoFocus
+                    />
+                    <input
+                      className="dl-input h-9"
+                      placeholder="Author"
+                      value={newAuthor}
+                      onChange={(e) => setNewAuthor(e.target.value)}
+                    />
+                  </div>
+
+                  <div className="grid grid-cols-[1fr_104px] gap-2 sm:grid-cols-[1fr_104px_auto]">
+                    <input
+                      className="dl-input h-9 tabular-nums"
+                      placeholder="ISBN (optional)"
+                      value={newIsbn}
+                      onChange={(e) => setNewIsbn(e.target.value)}
+                    />
+                    <input
+                      type="number"
+                      min={20}
+                      className="dl-input h-9 [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
+                      placeholder="Total pages"
+                      value={newPages}
+                      onChange={(e) => setNewPages(e.target.value)}
+                    />
+                    <select
+                      aria-label="Shelf status"
+                      value={newStatus}
+                      onChange={(e) => setNewStatus(e.target.value as BookStatus)}
+                      className="dl-input col-span-2 h-9 cursor-pointer px-3 text-[12.5px] sm:col-span-1"
+                    >
+                      <option value="want">Up next</option>
+                      <option value="reading">Reading now</option>
+                      <option value="read">Read</option>
+                    </select>
+                  </div>
+
+                  <div className="flex items-center justify-end gap-2 pt-0.5">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        resetAddForm();
+                        setAdding(false);
+                      }}
+                      className="dl-btn dl-btn-sm dl-btn-ghost h-8 px-3"
+                    >
+                      Cancel
+                    </button>
+                    <button
+                      type="submit"
+                      className="dl-btn dl-btn-sm dl-btn-primary h-8 px-4 disabled:opacity-50"
+                      disabled={!newTitle.trim()}
+                    >
+                      Save book
+                    </button>
+                  </div>
+                </div>
+              </div>
             </motion.form>
           )}
         </AnimatePresence>
@@ -672,28 +983,29 @@ export default function LibraryPage() {
                       color: sp.text,
                     }}
                   >
+                    <SpineCoverAccent book={b} />
                     {/* Top cap band / ribbon */}
                     <span
-                      className="h-[3px] w-[72%] rounded-full opacity-55"
+                      className="relative z-10 h-[3px] w-[72%] rounded-full opacity-55"
                       style={{ background: sp.cap }}
                       aria-hidden
                     />
                     {isCur && (
                       <span
                         aria-hidden
-                        className="absolute top-0 right-2 h-8 w-[8px] rounded-b-[1px] bg-[#ef4444] shadow-sm"
+                        className="absolute top-0 right-2 z-10 h-8 w-[8px] rounded-b-[1px] bg-[#ef4444] shadow-sm"
                         style={{ clipPath: "polygon(0 0, 100% 0, 100% 100%, 50% 78%, 0 100%)" }}
                       />
                     )}
                     {/* Vertical title */}
                     <span
-                      className="dl-display line-clamp-1 flex-1 px-0.5 py-2 text-[13px] leading-none tracking-[0.02em] whitespace-nowrap opacity-95"
+                      className="dl-display relative z-10 line-clamp-1 flex-1 px-0.5 py-2 text-[13px] leading-none tracking-[0.02em] whitespace-nowrap opacity-95"
                       style={{ writingMode: "vertical-rl", transform: "rotate(180deg)", maxHeight: hPx - 46 }}
                     >
                       {b.title}
                     </span>
                     {/* Bottom initials pill */}
-                    <span className="flex w-full items-center justify-center border-t border-white/15 pt-1.5 text-[9px] font-bold tracking-[0.08em] opacity-80">
+                    <span className="relative z-10 flex w-full items-center justify-center border-t border-white/15 pt-1.5 text-[9px] font-bold tracking-[0.08em] opacity-80">
                       {authorInitials(b.author)}
                     </span>
                   </motion.button>
@@ -893,6 +1205,11 @@ export default function LibraryPage() {
                     {opened.author} · {opened.pages} pages
                     {opened.finished ? ` · Finished ${opened.finished}` : ""}
                   </p>
+                  {opened.isbn && (
+                    <p className="mt-0.5 text-[11.5px] tabular-nums text-[var(--dl-ink-3)]">
+                      ISBN {opened.isbn}
+                    </p>
+                  )}
                   <div className="mt-3 flex gap-1">
                     {[1, 2, 3, 4, 5].map((r) => (
                       <button
@@ -945,6 +1262,13 @@ export default function LibraryPage() {
           </motion.div>
         )}
       </AnimatePresence>
+
+      <BookCameraScanner
+        open={scanOpen}
+        onClose={() => setScanOpen(false)}
+        onSave={handleScannerResult}
+        mode={scanMode}
+      />
     </div>
   );
 }

@@ -1,6 +1,6 @@
 {
   "name": "Dayline",
   "description": "A personal day planner: timeline, top three, focus timer, habits and notes.",
-  "requestFramePermissions": [],
+  "requestFramePermissions": ["camera"],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }

@@ -29,6 +29,7 @@ import LibraryPage from "./pages/LibraryPage";
 import JournalPage from "./pages/JournalPage";
 import LedgerProPage from "./pages/LedgerProPage";
 import SettingsPage from "./pages/SettingsPage";
+import { useAuth } from "../auth/AuthContext";
 
 export type View = "today" | "calendar" | "health" | "money" | "ledger" | "library" | "journal" | "settings";
 
@@ -267,6 +268,7 @@ function Today({ s, now, onCloseDay, onClearAll, go }: { s: DayState; now: Date;
 }
 
 export default function Planner() {
+  const { user } = useAuth();
   const dark = useTheme() === "dark";
   const s = useDay();
   const now = useClock();
@@ -424,6 +426,29 @@ export default function Planner() {
           <button onClick={toggleTheme} title={dark ? "Light mode" : "Dark mode"} aria-label={dark ? "Switch to light mode" : "Switch to dark mode"} className="flex h-11 w-11 items-center justify-center rounded-2xl text-[var(--dl-ink-3)] hover:bg-[var(--dl-surface-2)]">
             {dark ? <Sun className="h-[18px] w-[18px]" /> : <Moon className="h-[18px] w-[18px]" />}
           </button>
+          {user && (
+            <button
+              type="button"
+              onClick={() => setView("settings")}
+              title={user.displayName || user.email || "Account"}
+              aria-label="Open account settings"
+              className="flex h-9 w-9 items-center justify-center overflow-hidden rounded-full border transition-transform hover:scale-105"
+              style={{ borderColor: "var(--dl-line)", background: "var(--dl-primary-soft)" }}
+            >
+              {user.photoURL ? (
+                <img
+                  src={user.photoURL}
+                  alt={user.displayName || "Account"}
+                  referrerPolicy="no-referrer"
+                  className="h-full w-full object-cover"
+                />
+              ) : (
+                <span className="text-[12px] font-bold text-[var(--dl-primary)]">
+                  {(user.displayName || user.email || "U").charAt(0).toUpperCase()}
+                </span>
+              )}
+            </button>
+          )}
           <div className="relative mt-1" title={`${ready}% of today's list ticked`}>
             <svg width="44" height="44" className="-rotate-90" aria-hidden>
               <circle cx="22" cy="22" r="18" fill="none" stroke="var(--dl-line)" strokeWidth="3.5" />

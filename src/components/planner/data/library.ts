@@ -33,6 +33,9 @@ export interface Book {
   h: number; // spine height, 0..1
   w: number; // spine width in px
   finished?: string; // "12 Nov"
+  isbn?: string; // ISBN-13 or ISBN-10
+  coverUrl?: string; // https cover image from Google Books / Open Library
+  cover?: string; // legacy captured thumbnail data URL
 }
 
 export interface Card {

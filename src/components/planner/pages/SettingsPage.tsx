@@ -7,12 +7,14 @@ import {
   Copy,
   Database,
   KeyRound,
+  LogOut,
   Moon,
   RotateCcw,
   ShieldCheck,
   Sun,
   Trash2,
 } from "lucide-react";
+import { useAuth } from "../../auth/AuthContext";
 import { RiseText } from "../motion";
 import { resetDay } from "../store";
 import { RESETTERS } from "../kv";
@@ -35,6 +37,7 @@ const GOOGLE_HEALTH_SCOPES = [
 ];
 
 export default function SettingsPage({ onClearAll }: { onClearAll: () => void }) {
+  const { user, signOutUser } = useAuth();
   const dark = useTheme() === "dark";
   const [authStatus, setAuthStatus] = useState<AuthStatusResponse | null>(null);
   const [demoRestored, setDemoRestored] = useState(false);
@@ -96,6 +99,48 @@ export default function SettingsPage({ onClearAll }: { onClearAll: () => void })
           Manage your Google Health API credentials status, demo data, reset controls, and appearance.
         </p>
       </motion.header>
+
+      {/* Signed-in Google Account */}
+      {user && (
+        <section
+          className="flex flex-wrap items-center justify-between gap-4 rounded-[24px] border p-5 sm:p-6"
+          style={{ background: "var(--dl-surface)", borderColor: "var(--dl-line)" }}
+        >
+          <div className="flex min-w-0 items-center gap-3.5">
+            {user.photoURL ? (
+              <img
+                src={user.photoURL}
+                alt={user.displayName || "Profile"}
+                referrerPolicy="no-referrer"
+                className="h-12 w-12 shrink-0 rounded-2xl object-cover shadow-sm"
+              />
+            ) : (
+              <span
+                className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl text-[18px] font-bold text-white"
+                style={{ background: "var(--dl-primary)" }}
+              >
+                {(user.displayName || user.email || "U").charAt(0).toUpperCase()}
+              </span>
+            )}
+            <div className="min-w-0">
+              <p className="truncate text-[15px] font-semibold text-[var(--dl-ink)]">
+                {user.displayName || "Google User"}
+              </p>
+              <p className="truncate text-[12.5px] text-[var(--dl-ink-3)]">
+                {user.email}
+              </p>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={() => void signOutUser()}
+            className="dl-btn dl-btn-sm dl-btn-ghost whitespace-nowrap"
+          >
+            <LogOut className="h-3.5 w-3.5" />
+            Sign out
+          </button>
+        </section>
+      )}
 
       {/* Google Health OAuth & Server Secrets Status */}
       <section
