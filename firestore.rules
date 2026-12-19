@@ -32,6 +32,23 @@ service cloud.firestore {
       return isSignedIn() && request.auth.uid == userId;
     }
 
+    function isAllowedStoreKey(storeKey) {
+      return storeKey in [
+        'dayline_planner_v1',
+        'dayline_library_v1',
+        'dayline_calendar_v1',
+        'dayline_health_v1',
+        'dayline_money_v1',
+        'dayline_journal_v1',
+        'dayline_review_v1',
+        'dayline_plans_v1',
+        'dayline_family_v1',
+        'vaultline_demo_profile_v1',
+        'vaultline_demo_accounts_v1',
+        'vaultline_demo_entries_v1'
+      ];
+    }
+
     // --- Validation Blueprints (anti-update-gap) ---
     function isValidUserProfile(data, userId) {
       return data.keys().hasAll(['uid', 'displayName', 'createdAt', 'updatedAt'])
@@ -63,6 +80,28 @@ service cloud.firestore {
         && data.email == request.auth.token.email
         && data.emailVerified is bool
         && data.emailVerified == request.auth.token.email_verified
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidUserStore(data, userId, storeKey) {
+      return data.keys().hasAll(['uid', 'storeKey', 'payload', 'clientUpdatedAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'storeKey', 'payload', 'clientUpdatedAt', 'updatedAt'])
+        && data.uid is string
+        && data.uid.size() >= 1
+        && data.uid.size() <= 128
+        && data.uid.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.uid == request.auth.uid
+        && data.uid == userId
+        && data.storeKey is string
+        && data.storeKey.size() >= 1
+        && data.storeKey.size() <= 64
+        && data.storeKey.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.storeKey == storeKey
+        && isAllowedStoreKey(storeKey)
+        && data.payload is map
+        && data.payload.keys().size() <= 40
+        && data.clientUpdatedAt is int
+        && data.clientUpdatedAt >= 0
         && data.updatedAt is timestamp;
     }
 
@@ -113,6 +152,44 @@ service cloud.firestore {
           && exists(/databases/$(database)/documents/users/$(userId));
 
         allow delete: if isVerified() && isValidId(userId) && docId == 'info' && isOwner(userId);
+      }
+
+      // --- Cross-device synced planner store snapshots (strictly owner-only) ---
+      match /stores/{storeKey} {
+        allow get: if isVerified()
+          && isValidId(userId)
+          && isValidId(storeKey)
+          && isAllowedStoreKey(storeKey)
+          && isOwner(userId);
+
+        allow list: if isVerified()
+          && isOwner(userId)
+          && existing().uid == request.auth.uid;
+
+        allow create: if isVerified()
+          && isValidId(userId)
+          && isValidId(storeKey)
+          && isOwner(userId)
+          && isValidUserStore(incoming(), userId, storeKey)
+          && incoming().updatedAt == request.time
+          && exists(/databases/$(database)/documents/users/$(userId));
+
+        allow update: if isVerified()
+          && isValidId(userId)
+          && isValidId(storeKey)
+          && isOwner(userId)
+          && isValidUserStore(incoming(), userId, storeKey)
+          && incoming().uid == existing().uid
+          && incoming().storeKey == existing().storeKey
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['payload', 'clientUpdatedAt', 'updatedAt'])
+          && exists(/databases/$(database)/documents/users/$(userId));
+
+        allow delete: if isVerified()
+          && isValidId(userId)
+          && isValidId(storeKey)
+          && isAllowedStoreKey(storeKey)
+          && isOwner(userId);
       }
     }
   }

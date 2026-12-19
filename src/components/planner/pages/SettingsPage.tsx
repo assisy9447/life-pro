@@ -4,17 +4,20 @@ import { useEffect, useState } from "react";
 import { motion } from "framer-motion";
 import {
   Check,
+  Cloud,
   Copy,
   Database,
   KeyRound,
   LogOut,
   Moon,
+  RefreshCw,
   RotateCcw,
   ShieldCheck,
   Sun,
   Trash2,
 } from "lucide-react";
 import { useAuth } from "../../auth/AuthContext";
+import { forceSyncNow, useCloudSyncStatus } from "../../../lib/cloudSync";
 import { RiseText } from "../motion";
 import { resetDay } from "../store";
 import { RESETTERS } from "../kv";
@@ -38,6 +41,7 @@ const GOOGLE_HEALTH_SCOPES = [
 
 export default function SettingsPage({ onClearAll }: { onClearAll: () => void }) {
   const { user, signOutUser } = useAuth();
+  const sync = useCloudSyncStatus();
   const dark = useTheme() === "dark";
   const [authStatus, setAuthStatus] = useState<AuthStatusResponse | null>(null);
   const [demoRestored, setDemoRestored] = useState(false);
@@ -129,16 +133,55 @@ export default function SettingsPage({ onClearAll }: { onClearAll: () => void })
               <p className="truncate text-[12.5px] text-[var(--dl-ink-3)]">
                 {user.email}
               </p>
+              <p className="mt-0.5 flex items-center gap-1.5 text-[11.5px] font-medium">
+                <Cloud
+                  className={`h-3.5 w-3.5 ${
+                    sync.state === "synced"
+                      ? "text-emerald-500"
+                      : sync.state === "error"
+                        ? "text-rose-500"
+                        : "text-[var(--dl-primary)]"
+                  }`}
+                />
+                <span
+                  className={
+                    sync.state === "synced"
+                      ? "text-emerald-500"
+                      : sync.state === "error"
+                        ? "text-rose-500"
+                        : "text-[var(--dl-ink-3)]"
+                  }
+                >
+                  {sync.state === "syncing"
+                    ? "Syncing across devices…"
+                    : sync.state === "synced"
+                      ? "Synced across devices"
+                      : sync.state === "error"
+                        ? "Sync paused — tap Sync now"
+                        : "Cloud sync ready"}
+                </span>
+              </p>
             </div>
           </div>
-          <button
-            type="button"
-            onClick={() => void signOutUser()}
-            className="dl-btn dl-btn-sm dl-btn-ghost whitespace-nowrap"
-          >
-            <LogOut className="h-3.5 w-3.5" />
-            Sign out
-          </button>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              disabled={sync.state === "syncing"}
+              onClick={() => void forceSyncNow()}
+              className="dl-btn dl-btn-sm dl-btn-ghost whitespace-nowrap disabled:opacity-60"
+            >
+              <RefreshCw className={`h-3.5 w-3.5 ${sync.state === "syncing" ? "animate-spin" : ""}`} />
+              Sync now
+            </button>
+            <button
+              type="button"
+              onClick={() => void signOutUser()}
+              className="dl-btn dl-btn-sm dl-btn-ghost whitespace-nowrap"
+            >
+              <LogOut className="h-3.5 w-3.5" />
+              Sign out
+            </button>
+          </div>
         </section>
       )}
 

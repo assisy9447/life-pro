@@ -1,6 +1,7 @@
 "use client";
 
 import { useSyncExternalStore } from "react";
+import { registerSyncHandler, scheduleCloudPush } from "../../lib/cloudSync";
 
 /**
  * Everything the planner knows about your day, kept in localStorage.
@@ -127,8 +128,8 @@ function load() {
   }
 }
 
-export function update(fn: (s: DayState) => DayState) {
-  state = fn(state);
+function applyDayLocal(next: DayState) {
+  state = next;
   try {
     localStorage.setItem(KEY, JSON.stringify(state));
   } catch {
@@ -136,6 +137,26 @@ export function update(fn: (s: DayState) => DayState) {
   }
   listeners.forEach((l) => l());
 }
+
+export function update(fn: (s: DayState) => DayState) {
+  load();
+  applyDayLocal(fn(state));
+  scheduleCloudPush(KEY, state);
+}
+
+registerSyncHandler(KEY, {
+  getSnapshot: () => {
+    load();
+    return state;
+  },
+  applyRemote: (remote) => {
+    loaded = true;
+    if (remote && typeof remote === "object") {
+      const incoming = remote as Partial<DayState>;
+      applyDayLocal({ ...SEED, ...incoming, v: 1 });
+    }
+  },
+});
 
 export function resetDay() {
   update(() => SEED);

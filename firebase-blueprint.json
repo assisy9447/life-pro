@@ -64,6 +64,41 @@
         }
       },
       "required": ["uid", "email", "emailVerified", "updatedAt"]
+    },
+    "UserStoreSnapshot": {
+      "title": "User Store Snapshot",
+      "description": "Owner-only synced workspace state document for one planner slice (library, planner, calendar, health, money, journal, plans, review, family, or Ledger Pro).",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "description": "Firebase Auth UID matching the parent userId.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "storeKey": {
+          "type": "string",
+          "description": "Allowlisted store key matching the document ID.",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "payload": {
+          "type": "object",
+          "description": "Native Firestore map containing the store state (arrays wrapped in { items: [...] })."
+        },
+        "clientUpdatedAt": {
+          "type": "integer",
+          "description": "Client epoch milliseconds timestamp used for conflict ordering."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp updated on every save."
+        }
+      },
+      "required": ["uid", "storeKey", "payload", "clientUpdatedAt", "updatedAt"]
     }
   },
   "firestore": {
@@ -74,6 +109,10 @@
     "/users/{userId}/private/{docId}": {
       "schema": { "$ref": "#/entities/UserPrivateInfo" },
       "description": "Owner-only isolated PII document (docId must be 'info')."
+    },
+    "/users/{userId}/stores/{storeKey}": {
+      "schema": { "$ref": "#/entities/UserStoreSnapshot" },
+      "description": "Owner-only cross-device synced planner store snapshots."
     }
   }
 }

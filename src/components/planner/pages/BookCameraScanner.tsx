@@ -124,6 +124,7 @@ export default function BookCameraScanner({
   const runningRef = useRef(false);
   const startingRef = useRef(false);
   const handledCodeRef = useRef(false);
+  const savingRef = useRef(false);
   const mountedRef = useRef(false);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
@@ -224,7 +225,16 @@ export default function BookCameraScanner({
         return;
       }
 
-      const container = document.getElementById(readerId);
+      // Wait briefly for the viewfinder DOM element to mount after switching back from detected card
+      let container: HTMLElement | null = document.getElementById(readerId);
+      for (let attempt = 0; !container && attempt < 12; attempt++) {
+        await new Promise((r) => window.setTimeout(r, 40));
+        if (!mountedRef.current) {
+          startingRef.current = false;
+          return;
+        }
+        container = document.getElementById(readerId);
+      }
       if (!container) {
         startingRef.current = false;
         return;
@@ -292,6 +302,9 @@ export default function BookCameraScanner({
     }
 
     handledCodeRef.current = false;
+    savingRef.current = false;
+    setPhase("camera");
+    setStatusNote("Point at an ISBN barcode on the back cover");
     setError(null);
     setDetectedCode(null);
     setManualQuery("");
@@ -310,7 +323,7 @@ export default function BookCameraScanner({
       if (mountedRef.current) {
         void startScanner(facing);
       }
-    }, 60);
+    }, 80);
 
     return () => {
       mountedRef.current = false;
@@ -373,23 +386,33 @@ export default function BookCameraScanner({
   };
 
   const handleRescan = () => {
+    handledCodeRef.current = false;
+    savingRef.current = false;
     setError(null);
     setDetectedCode(null);
+    setManualQuery("");
     setTitle("");
     setAuthor("");
     setIsbn("");
+    setPages("280");
     setCoverUrl(undefined);
     setFallbackCoverUrl(undefined);
     setSource("none");
     setJustLocked(false);
-    void startScanner(facing);
+    setPhase("camera");
+    setStatusNote("Point at an ISBN barcode on the back cover");
+    window.setTimeout(() => {
+      if (mountedRef.current) {
+        void startScanner(facing);
+      }
+    }, 60);
   };
 
-  const handleConfirm = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!title.trim()) return;
-    const rect = (e.currentTarget as HTMLFormElement).getBoundingClientRect();
-    if (mode === "save") {
+  const commitBook = (anchor: HTMLElement | null, scanNext: boolean) => {
+    if (!title.trim() || savingRef.current) return;
+    savingRef.current = true;
+    if (mode === "save" && anchor) {
+      const rect = anchor.getBoundingClientRect();
       burst(rect.left + rect.width / 2, rect.top + 40, { count: 22, word: "Added!" });
     }
     onSave({
@@ -400,7 +423,22 @@ export default function BookCameraScanner({
       isbn: isbn.trim() || undefined,
       coverUrl: coverUrl || fallbackCoverUrl,
     });
+    if (scanNext && mode === "save") {
+      handleRescan();
+      return;
+    }
+    setPhase("camera");
+    setTitle("");
+    setAuthor("");
+    setIsbn("");
+    setDetectedCode(null);
+    savingRef.current = false;
     onClose();
+  };
+
+  const handleConfirm = (e: React.FormEvent) => {
+    e.preventDefault();
+    commitBook(e.currentTarget as HTMLFormElement, false);
   };
 
   const isFetching = phase === "fetching";
@@ -807,7 +845,7 @@ export default function BookCameraScanner({
                     </div>
                   )}
 
-                  <div className="flex items-center justify-end gap-2 pt-1">
+                  <div className="flex flex-wrap items-center justify-end gap-2 pt-1">
                     <button
                       type="button"
                       onClick={handleRescan}
@@ -816,6 +854,17 @@ export default function BookCameraScanner({
                       <RefreshCw className="h-3.5 w-3.5" />
                       Scan again
                     </button>
+                    {mode === "save" && (
+                      <button
+                        type="button"
+                        disabled={!title.trim()}
+                        onClick={(e) => commitBook(e.currentTarget, true)}
+                        className="dl-btn dl-btn-sm dl-btn-ghost h-9 px-4 whitespace-nowrap disabled:opacity-50"
+                      >
+                        <ScanBarcode className="h-3.5 w-3.5" />
+                        Save & scan next
+                      </button>
+                    )}
                     <motion.button
                       type="submit"
                       whileHover={{ scale: 1.03 }}

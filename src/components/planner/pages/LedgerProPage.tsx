@@ -29,6 +29,7 @@ import { InsightsView } from "../../ledger-pro/components/InsightsView";
 import { SettingsView } from "../../ledger-pro/components/SettingsView";
 import { AccountInspectModal, AccountModal, EntryModal } from "../../ledger-pro/components/Modals";
 import { useTheme } from "../theme";
+import { registerSyncHandler, scheduleCloudPush } from "../../../lib/cloudSync";
 
 export const LEDGER_PRO_PROFILE_KEY = "vaultline_demo_profile_v1";
 export const LEDGER_PRO_ACCOUNTS_KEY = "vaultline_demo_accounts_v1";
@@ -92,7 +93,41 @@ function LedgerProWorkspace() {
     []
   );
 
-  // Persist locally
+  const skipPushRef = useRef(false);
+  const mountedSyncRef = useRef(false);
+
+  // Hydrate Ledger Pro when remote cloud changes arrive from phone/PC
+  useEffect(() => {
+    registerSyncHandler(LEDGER_PRO_PROFILE_KEY, {
+      getSnapshot: () => profile,
+      applyRemote: (remote) => {
+        if (remote && typeof remote === "object") {
+          skipPushRef.current = true;
+          setProfile((prev) => ({ ...prev, ...(remote as Partial<UserProfile>) }));
+        }
+      },
+    });
+    registerSyncHandler(LEDGER_PRO_ACCOUNTS_KEY, {
+      getSnapshot: () => accounts,
+      applyRemote: (remote) => {
+        if (Array.isArray(remote)) {
+          skipPushRef.current = true;
+          setAccounts(remote as TradingAccount[]);
+        }
+      },
+    });
+    registerSyncHandler(LEDGER_PRO_ENTRIES_KEY, {
+      getSnapshot: () => entries,
+      applyRemote: (remote) => {
+        if (Array.isArray(remote)) {
+          skipPushRef.current = true;
+          setEntries(remote as CashflowEntry[]);
+        }
+      },
+    });
+  }, [profile, accounts, entries]);
+
+  // Persist locally + push changes to Firestore cloud sync
   useEffect(() => {
     try {
       localStorage.setItem(LEDGER_PRO_PROFILE_KEY, JSON.stringify(profile));
@@ -101,6 +136,17 @@ function LedgerProWorkspace() {
     } catch {
       // ignore quota errors
     }
+    if (!mountedSyncRef.current) {
+      mountedSyncRef.current = true;
+      return;
+    }
+    if (skipPushRef.current) {
+      skipPushRef.current = false;
+      return;
+    }
+    scheduleCloudPush(LEDGER_PRO_PROFILE_KEY, profile);
+    scheduleCloudPush(LEDGER_PRO_ACCOUNTS_KEY, accounts);
+    scheduleCloudPush(LEDGER_PRO_ENTRIES_KEY, entries);
   }, [profile, accounts, entries]);
 
   // Listen for Dayline global "clear all data" event
