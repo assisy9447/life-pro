@@ -17,6 +17,24 @@ async function startServer() {
       },
       appType: 'spa',
     });
+    // Vite 8's /@vite/client still invokes transport.connect() even with hmr:false / ws:false.
+    // Neutralize only that dead WebSocket handshake while keeping all module exports intact.
+    app.get('/@vite/client', async (_req, res, next) => {
+      try {
+        const result = await vite.transformRequest('/@vite/client');
+        if (!result?.code) {
+          next();
+          return;
+        }
+        const patched = result.code.replace(
+          'transport.connect(createHMRHandler(handleMessage));',
+          '/* HMR WebSocket disabled in preview */',
+        );
+        res.type('application/javascript; charset=utf-8').send(patched);
+      } catch (err) {
+        next(err);
+      }
+    });
     app.use(vite.middlewares);
   } else {
     const distPath = path.resolve('dist');
