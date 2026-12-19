@@ -403,11 +403,41 @@ export function GymWidget({ h, now }: { h: HealthState; now: Date }) {
               {addingEx ? "Cancel" : "Add workout"}
             </button>
             <button
+              type="button"
               onClick={() => setRestSec((s) => (s == null ? 60 : null))}
-              className="dl-btn dl-btn-sm dl-btn-ghost whitespace-nowrap tabular-nums"
+              title={restSec != null ? `Resting: ${restSec}s left (tap to stop)` : "Start 60s rest timer"}
+              aria-label={restSec != null ? `Rest timer ${restSec} seconds left. Tap to cancel.` : "Start 60 second rest timer"}
+              aria-pressed={restSec != null}
+              className="relative flex h-8 w-8 shrink-0 items-center justify-center rounded-full border transition-all active:scale-95"
+              style={{
+                background: restSec != null ? "var(--dl-coral-soft)" : "var(--dl-surface)",
+                borderColor: restSec != null ? "var(--dl-coral)" : "var(--dl-line)",
+                color: restSec != null ? "var(--dl-coral)" : "var(--dl-ink-2)",
+              }}
             >
-              <Clock className="h-3.5 w-3.5" />
-              {restSec != null ? `Rest: ${restSec}s` : "60 s rest after each set"}
+              {restSec != null ? (
+                <>
+                  <svg className="pointer-events-none absolute inset-0 h-full w-full -rotate-90" viewBox="0 0 32 32" aria-hidden>
+                    <circle
+                      cx="16"
+                      cy="16"
+                      r="14"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="2.2"
+                      strokeLinecap="round"
+                      strokeDasharray={2 * Math.PI * 14}
+                      strokeDashoffset={2 * Math.PI * 14 * (1 - restSec / 60)}
+                      style={{ transition: "stroke-dashoffset 0.9s linear" }}
+                    />
+                  </svg>
+                  <span className="relative text-[11px] font-bold leading-none tabular-nums">
+                    {restSec}
+                  </span>
+                </>
+              ) : (
+                <Clock className="h-4 w-4" />
+              )}
             </button>
           </div>
         }

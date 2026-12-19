@@ -108,7 +108,17 @@ const WEATHER: { id: Weather; label: string; temp: number; Icon: typeof Sun }[] 
   { id: "snow", label: "snow", temp: -1, Icon: CloudSnow },
 ];
 
+function firstNameFromUser(user: { displayName?: string | null; email?: string | null } | null, fallback: string): string {
+  const full = user?.displayName?.trim();
+  if (full) return full.split(/\s+/)[0] ?? full;
+  const emailPart = user?.email?.split("@")[0]?.trim();
+  if (emailPart) return emailPart.charAt(0).toUpperCase() + emailPart.slice(1);
+  return fallback || "Friend";
+}
+
 function Today({ s, now, onCloseDay, onClearAll, go }: { s: DayState; now: Date; onCloseDay: () => void; onClearAll: () => void; go: (v: View) => void }) {
+  const { user } = useAuth();
+  const displayName = firstNameFromUser(user, s.name);
   const [wx, setWx] = useState(0);
   const weather = WEATHER[wx];
   const realMin = now.getHours() * 60 + now.getMinutes();
@@ -168,7 +178,7 @@ function Today({ s, now, onCloseDay, onClearAll, go }: { s: DayState; now: Date;
                 <RiseText text={`${hello},`} delay={0.1} />
                 <br />
                 <span className="italic opacity-95">
-                  <RiseText text={`${s.name}.`} delay={0.3} />
+                  <RiseText text={`${displayName}.`} delay={0.3} />
                 </span>
               </h1>
               <motion.p initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.6 }} className="mt-2.5 max-w-[420px] text-[13.5px] leading-snug text-white/85 sm:mt-3 sm:text-[14.5px]">

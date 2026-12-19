@@ -1,10 +1,11 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { motion } from "framer-motion";
+import { AnimatePresence, motion } from "framer-motion";
 import {
   Bell,
   Check,
+  Pencil,
   PieChart,
   PiggyBank,
   Plus,
@@ -13,6 +14,7 @@ import {
   Trash2,
   TrendingDown,
   Wallet,
+  X,
 } from "lucide-react";
 import { Eyebrow, Panel, PanelHead, Select } from "../ui";
 import { CountUp, RiseText, burst } from "../motion";
@@ -468,6 +470,40 @@ export default function MoneyPage({ now }: { now: Date }) {
   const [jEmoji, setJEmoji] = useState("🌴");
   const [jTone, setJTone] = useState<Tone>("sky");
 
+  // Edit budget modal
+  const [budgetModalOpen, setBudgetModalOpen] = useState(false);
+  const [draftDaily, setDraftDaily] = useState("");
+  const [draftMonthly, setDraftMonthly] = useState("");
+  const [budgetFocus, setBudgetFocus] = useState<"daily" | "monthly">("daily");
+
+  const openBudgetEditor = (focus: "daily" | "monthly") => {
+    setBudgetFocus(focus);
+    setDraftDaily(String(m.dailyBudget));
+    setDraftMonthly(String(m.monthBudget));
+    setBudgetModalOpen(true);
+  };
+
+  const bumpDraft = (field: "daily" | "monthly", delta: number) => {
+    if (field === "daily") {
+      setDraftDaily((prev) => String(Math.max(0, Math.round((Number(prev) || 0) + delta))));
+    } else {
+      setDraftMonthly((prev) => String(Math.max(0, Math.round((Number(prev) || 0) + delta))));
+    }
+  };
+
+  const saveBudgets = (e: React.FormEvent) => {
+    e.preventDefault();
+    const nextDaily = Math.max(0, Number(draftDaily) || 0);
+    const nextMonthly = Math.max(0, Number(draftMonthly) || 0);
+    if (!nextDaily && !nextMonthly) return;
+    moneyStore.update((s) => ({
+      ...s,
+      dailyBudget: nextDaily > 0 ? nextDaily : s.dailyBudget,
+      monthBudget: nextMonthly > 0 ? nextMonthly : s.monthBudget,
+    }));
+    setBudgetModalOpen(false);
+  };
+
   const summary = moneySummary(m, now);
   const todaySpent = spentToday(m);
   const leftToday = m.dailyBudget - todaySpent;
@@ -627,6 +663,17 @@ export default function MoneyPage({ now }: { now: Date }) {
             tone="violet"
             title={`Where ${monthName} went`}
             sub={`${money(Math.round(monthTotal))} of ${money(m.monthBudget)} budget · hover a slice`}
+            right={
+              <button
+                type="button"
+                onClick={() => openBudgetEditor("monthly")}
+                className="dl-btn dl-btn-sm dl-btn-ghost whitespace-nowrap"
+                aria-label="Edit monthly budget"
+              >
+                <Pencil className="h-3.5 w-3.5" />
+                Edit budget
+              </button>
+            }
           />
 
           <div className="flex flex-1 flex-col items-center gap-6 sm:flex-row">
@@ -682,6 +729,17 @@ export default function MoneyPage({ now }: { now: Date }) {
             tone="coral"
             title="Today's spend"
             sub={`${money(todaySpent, 2)} spent of ${money(m.dailyBudget)} a day`}
+            right={
+              <button
+                type="button"
+                onClick={() => openBudgetEditor("daily")}
+                className="dl-btn dl-btn-sm dl-btn-ghost whitespace-nowrap"
+                aria-label="Edit daily budget"
+              >
+                <Pencil className="h-3.5 w-3.5" />
+                Edit budget
+              </button>
+            }
           />
 
           {/* Mint-tinted hero budget box */}
@@ -1031,6 +1089,179 @@ export default function MoneyPage({ now }: { now: Date }) {
         />
         <SixMonthsChart months={m.months} budget={m.monthBudget} />
       </Panel>
+
+      {/* Edit Budget bottom-sheet (mobile) / modal (desktop) */}
+      <AnimatePresence>
+        {budgetModalOpen && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            onClick={() => setBudgetModalOpen(false)}
+            className="fixed inset-0 z-[85] flex items-end justify-center bg-black/45 p-0 backdrop-blur-[4px] sm:items-center sm:p-4"
+          >
+            <motion.form
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="dl-budget-title"
+              onSubmit={saveBudgets}
+              initial={{ opacity: 0, y: 36, scale: 0.96 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={{ opacity: 0, y: 28, scale: 0.96 }}
+              transition={{ type: "spring", stiffness: 360, damping: 32 }}
+              onClick={(e) => e.stopPropagation()}
+              className="w-full max-w-[440px] rounded-t-[28px] border p-5 pb-[max(24px,env(safe-area-inset-bottom))] shadow-2xl sm:rounded-[28px] sm:p-6"
+              style={{
+                background: "var(--dl-surface)",
+                borderColor: "var(--dl-line)",
+                color: "var(--dl-ink)",
+              }}
+            >
+              <div className="mx-auto mb-3.5 h-1.5 w-10 rounded-full bg-[var(--dl-line-2)] sm:hidden" />
+
+              <div className="flex items-start justify-between gap-3">
+                <div>
+                  <p className="dl-eyebrow">Budget</p>
+                  <h2 id="dl-budget-title" className="dl-display mt-1 text-[28px] leading-tight">
+                    Set spending limits
+                  </h2>
+                  <p className="mt-0.5 text-[12.5px] text-[var(--dl-ink-3)]">
+                    Increase or adjust your daily and monthly targets.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setBudgetModalOpen(false)}
+                  aria-label="Close budget editor"
+                  className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-[var(--dl-ink-3)] hover:bg-[var(--dl-surface-2)]"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+
+              <div className="mt-5 space-y-4">
+                {/* Daily budget */}
+                <div
+                  className="rounded-2xl border p-3.5"
+                  style={{
+                    background: "var(--dl-surface-2)",
+                    borderColor: budgetFocus === "daily" ? "var(--dl-primary)" : "var(--dl-line)",
+                  }}
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <label htmlFor="dl-daily-budget" className="text-[12.5px] font-semibold text-[var(--dl-ink)]">
+                      Daily budget ({CURRENCY})
+                    </label>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setDraftDaily(String(Math.max(1, Math.round((Number(draftMonthly) || m.monthBudget) / 30))))
+                      }
+                      className="text-[11px] font-semibold text-[var(--dl-primary)] hover:underline"
+                    >
+                      Match monthly ÷ 30
+                    </button>
+                  </div>
+                  <div className="mt-2 flex items-center gap-2">
+                    <span className="text-[16px] font-semibold text-[var(--dl-ink-3)]">{CURRENCY}</span>
+                    <input
+                      id="dl-daily-budget"
+                      type="number"
+                      min="1"
+                      step="1"
+                      autoFocus={budgetFocus === "daily"}
+                      value={draftDaily}
+                      onChange={(e) => setDraftDaily(e.target.value)}
+                      className="dl-input h-11 flex-1 text-[17px] font-semibold tabular-nums [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
+                      placeholder="e.g. 500"
+                    />
+                  </div>
+                  <div className="mt-2.5 flex flex-wrap gap-1.5">
+                    {[-50, 50, 100, 500, 1000].map((d) => (
+                      <button
+                        key={d}
+                        type="button"
+                        onClick={() => bumpDraft("daily", d)}
+                        className="dl-btn dl-btn-sm dl-btn-ghost h-8 px-2.5 text-[11.5px] tabular-nums"
+                      >
+                        {d > 0 ? `+${CURRENCY}${d}` : `−${CURRENCY}${Math.abs(d)}`}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                {/* Monthly budget */}
+                <div
+                  className="rounded-2xl border p-3.5"
+                  style={{
+                    background: "var(--dl-surface-2)",
+                    borderColor: budgetFocus === "monthly" ? "var(--dl-primary)" : "var(--dl-line)",
+                  }}
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <label htmlFor="dl-monthly-budget" className="text-[12.5px] font-semibold text-[var(--dl-ink)]">
+                      Monthly budget ({CURRENCY})
+                    </label>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setDraftMonthly(String(Math.max(1, Math.round((Number(draftDaily) || m.dailyBudget) * 30))))
+                      }
+                      className="text-[11px] font-semibold text-[var(--dl-primary)] hover:underline"
+                    >
+                      Match daily × 30
+                    </button>
+                  </div>
+                  <div className="mt-2 flex items-center gap-2">
+                    <span className="text-[16px] font-semibold text-[var(--dl-ink-3)]">{CURRENCY}</span>
+                    <input
+                      id="dl-monthly-budget"
+                      type="number"
+                      min="1"
+                      step="1"
+                      autoFocus={budgetFocus === "monthly"}
+                      value={draftMonthly}
+                      onChange={(e) => setDraftMonthly(e.target.value)}
+                      className="dl-input h-11 flex-1 text-[17px] font-semibold tabular-nums [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
+                      placeholder="e.g. 15000"
+                    />
+                  </div>
+                  <div className="mt-2.5 flex flex-wrap gap-1.5">
+                    {[-500, 500, 1000, 5000, 10000].map((d) => (
+                      <button
+                        key={d}
+                        type="button"
+                        onClick={() => bumpDraft("monthly", d)}
+                        className="dl-btn dl-btn-sm dl-btn-ghost h-8 px-2.5 text-[11.5px] tabular-nums"
+                      >
+                        {d > 0 ? `+${CURRENCY}${d.toLocaleString("en-IN")}` : `−${CURRENCY}${Math.abs(d).toLocaleString("en-IN")}`}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              </div>
+
+              <div className="mt-5 flex items-center justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => setBudgetModalOpen(false)}
+                  className="dl-btn dl-btn-ghost"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={!Number(draftDaily) && !Number(draftMonthly)}
+                  className="dl-btn dl-btn-primary px-5 disabled:opacity-50"
+                >
+                  <Check className="h-4 w-4" />
+                  Save budget
+                </button>
+              </div>
+            </motion.form>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </div>
   );
 }
