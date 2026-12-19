@@ -254,8 +254,7 @@ export function WaterWidget({ h, now }: { h: HealthState; now: Date }) {
 }
 
 /* ── 2. Gym & Muscle Map (exact screenshot style + quick workouts) ─ */
-export function GymWidget({ h, now }: { h: HealthState; now: Date }) {
-  const dow = (now.getDay() + 6) % 7;
+export function GymWidget({ h }: { h: HealthState; now: Date }) {
   const [hoverMuscle, setHoverMuscle] = useState<Muscle | null>(null);
   const [restSec, setRestSec] = useState<number | null>(null);
   const [addingEx, setAddingEx] = useState(false);
@@ -353,28 +352,6 @@ export function GymWidget({ h, now }: { h: HealthState; now: Date }) {
     setExMuscles((prev) =>
       prev.includes(m) ? (prev.length > 1 ? prev.filter((x) => x !== m) : prev) : [...prev, m]
     );
-  };
-
-  const quickLog = (w: (typeof QUICK_WORKOUTS)[number], e: React.MouseEvent) => {
-    burst(e.clientX, e.clientY, { count: 14, word: `+${w.mins}m` });
-    patchHealth((s) => {
-      const nextSteps = s.steps.today + w.steps;
-      const week = [...s.steps.week];
-      week[dow] = nextSteps;
-      return {
-        ...s,
-        steps: { ...s.steps, today: nextSteps, week },
-        activity: {
-          ...s.activity,
-          activeMin: s.activity.activeMin + w.mins,
-          calories: s.activity.calories + w.kcal,
-        },
-        recentWorkouts: [
-          { id: uid(), type: w.type, name: `${w.label} session`, minutes: w.mins, calories: w.kcal, at: hhmm(now) },
-          ...s.recentWorkouts,
-        ],
-      };
-    });
   };
 
   const hoverMeta = hoverMuscle ? MUSCLE_META.find((x) => x.id === hoverMuscle) : null;
@@ -576,28 +553,10 @@ export function GymWidget({ h, now }: { h: HealthState; now: Date }) {
               );
             })}
           </div>
-
-          {/* Samsung Health quick workout buttons */}
-          <div className="mt-auto border-t border-[var(--dl-line)] pt-3">
-            <div className="flex flex-wrap items-center gap-1.5">
-              <span className="mr-1 text-[10.5px] font-semibold tracking-[0.12em] text-[var(--dl-ink-3)] uppercase">Quick log</span>
-              {QUICK_WORKOUTS.map((w) => (
-                <button
-                  key={w.type}
-                  onClick={(e) => quickLog(w, e)}
-                  className="inline-flex h-7 items-center gap-1 rounded-full border px-2.5 text-[11px] font-semibold transition-all duration-150 hover:-translate-y-0.5"
-                  style={{ borderColor: "var(--dl-line)", background: "var(--dl-surface-2)", color: "var(--dl-ink)" }}
-                >
-                  <w.Icon className="h-3 w-3" style={{ color: w.color }} />
-                  {w.label}
-                </button>
-              ))}
-            </div>
-          </div>
         </div>
 
-        {/* Muscle silhouette panel */}
-        <div className="flex flex-col items-center justify-between rounded-[20px] p-4" style={{ background: "var(--dl-surface-2)" }}>
+        {/* Muscle silhouette panel (desktop only) */}
+        <div className="hidden flex-col items-center justify-between rounded-[20px] p-4 lg:flex" style={{ background: "var(--dl-surface-2)" }}>
           <span className="text-[10px] font-semibold tracking-[0.16em] text-[var(--dl-ink-3)] uppercase">This week</span>
 
           <svg viewBox="0 0 180 225" className="my-1 h-[190px] w-auto" aria-label="Interactive muscle map">
