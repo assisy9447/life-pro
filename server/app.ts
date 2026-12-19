@@ -234,6 +234,8 @@ app.get('/api/auth/status', (req, res) => {
   const resolved = resolveSessionFromCookie(rawCookie);
   res.json({
     configured: Boolean(clientId && clientSecret),
+    hasClientId: Boolean(clientId),
+    hasClientSecret: Boolean(clientSecret),
     connected: Boolean(resolved),
     grantedScopes: resolved?.session.grantedScopes ?? [],
   });

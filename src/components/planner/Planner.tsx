@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
-import { BookOpen, CalendarDays, Cloud, CloudRain, CloudSnow, HeartPulse, House, Landmark, Moon, MoonStar, NotebookPen, PenLine, Plus, RotateCcw, Sun, Sunrise, Sunset, SunMoon, Sparkles, Trash2, Wallet, X } from "lucide-react";
+import { BookOpen, CalendarDays, Cloud, CloudRain, CloudSnow, HeartPulse, House, Landmark, Moon, MoonStar, NotebookPen, PenLine, Plus, Settings, Sun, Sunrise, Sunset, SunMoon, Sparkles, Trash2, Wallet, X } from "lucide-react";
 import DayDial from "./DayDial";
 import CommandBar, { type Command } from "./CommandBar";
 import LifeRow, { sip } from "./LifeRow";
@@ -12,8 +12,7 @@ import { CURRENCY, moneyStore, spentToday } from "./data/money";
 import { journalStore, journalSummary } from "./data/journal";
 import CloseDay, { type DayStat } from "./CloseDay";
 import { CountUp, RiseText, Ticker, burst, trail } from "./motion";
-import { TONE, fmt, resetDay, useDay, type DayState } from "./store";
-import { RESETTERS } from "./kv";
+import { TONE, fmt, useDay, type DayState } from "./store";
 import { toggleTheme, useTheme } from "./theme";
 import WeeklyReview, { weeklyReview } from "./WeeklyReview";
 import DayScene, { DAY_END, DAY_START, PHASE_HOUR, phaseFor, type Phase, type Weather } from "./DayScene";
@@ -29,8 +28,9 @@ import MoneyPage from "./pages/MoneyPage";
 import LibraryPage from "./pages/LibraryPage";
 import JournalPage from "./pages/JournalPage";
 import LedgerProPage from "./pages/LedgerProPage";
+import SettingsPage from "./pages/SettingsPage";
 
-export type View = "today" | "calendar" | "health" | "money" | "ledger" | "library" | "journal";
+export type View = "today" | "calendar" | "health" | "money" | "ledger" | "library" | "journal" | "settings";
 
 const NAV: { id: View; label: string; Icon: typeof House }[] = [
   { id: "today", label: "Today", Icon: House },
@@ -40,6 +40,7 @@ const NAV: { id: View; label: string; Icon: typeof House }[] = [
   { id: "ledger", label: "Ledger Pro", Icon: Landmark },
   { id: "library", label: "Library", Icon: BookOpen },
   { id: "journal", label: "Journal", Icon: PenLine },
+  { id: "settings", label: "Settings", Icon: Settings },
 ];
 
 const PHASES: { id: Phase; Icon: typeof Sun; label: string }[] = [
@@ -423,12 +424,6 @@ export default function Planner() {
           <button onClick={toggleTheme} title={dark ? "Light mode" : "Dark mode"} aria-label={dark ? "Switch to light mode" : "Switch to dark mode"} className="flex h-11 w-11 items-center justify-center rounded-2xl text-[var(--dl-ink-3)] hover:bg-[var(--dl-surface-2)]">
             {dark ? <Sun className="h-[18px] w-[18px]" /> : <Moon className="h-[18px] w-[18px]" />}
           </button>
-          <button onClick={() => { resetDay(); RESETTERS.forEach((r) => r()); }} title="Reset demo day" aria-label="Reset demo day" className="flex h-11 w-11 items-center justify-center rounded-2xl text-[var(--dl-ink-3)] hover:bg-[var(--dl-surface-2)]">
-            <RotateCcw className="h-[18px] w-[18px]" />
-          </button>
-          <button onClick={() => setClearOpen(true)} title="Clear all data (start from 0)" aria-label="Clear all data" className="flex h-11 w-11 items-center justify-center rounded-2xl text-[var(--dl-ink-3)] transition-colors hover:bg-[var(--dl-coral-soft)] hover:text-[var(--dl-coral)]">
-            <Trash2 className="h-[18px] w-[18px]" />
-          </button>
           <div className="relative mt-1" title={`${ready}% of today's list ticked`}>
             <svg width="44" height="44" className="-rotate-90" aria-hidden>
               <circle cx="22" cy="22" r="18" fill="none" stroke="var(--dl-line)" strokeWidth="3.5" />
@@ -449,6 +444,7 @@ export default function Planner() {
           {view === "ledger" && <LedgerProPage now={now} />}
           {view === "library" && <LibraryPage />}
           {view === "journal" && <JournalPage now={now} />}
+          {view === "settings" && <SettingsPage onClearAll={() => setClearOpen(true)} />}
         </div>
       </main>
 
@@ -538,7 +534,7 @@ export default function Planner() {
                 This clears all tasks, blocks, habits, notes, calendar events, health logs, money records, books, and journal entries so you can begin with a completely blank planner.
               </p>
               <p className="mt-2 text-[12.5px] text-[var(--dl-ink-3)]">
-                You can bring back the demo day anytime using the reset icon in the sidebar.
+                You can bring back the demo data anytime from the Settings tab.
               </p>
               <div className="mt-6 flex items-center justify-end gap-2">
                 <button className="dl-btn dl-btn-ghost" onClick={() => setClearOpen(false)}>
@@ -562,13 +558,13 @@ export default function Planner() {
       </AnimatePresence>
 
       {/* Bottom bar on phones */}
-      <nav className="fixed inset-x-0 bottom-0 z-10 flex border-t bg-white/95 px-1 pb-[env(safe-area-inset-bottom)] backdrop-blur md:hidden" style={{ borderColor: "var(--dl-line)" }}>
+      <nav className="fixed inset-x-0 bottom-0 z-10 flex overflow-x-auto border-t bg-white/95 px-1 pb-[env(safe-area-inset-bottom)] backdrop-blur md:hidden" style={{ borderColor: "var(--dl-line)" }}>
         {NAV.map(({ id, label, Icon }) => {
           const on = view === id;
           return (
-            <button key={id} onClick={() => setView(id)} className="flex h-14 min-w-0 flex-1 flex-col items-center justify-center gap-0.5 text-[9px] font-semibold tracking-tight" style={{ color: on ? "var(--dl-primary)" : "var(--dl-ink-3)" }}>
-              <Icon className="h-5 w-5" />
-              {label}
+            <button key={id} onClick={() => setView(id)} className="flex h-14 min-w-[52px] flex-1 flex-col items-center justify-center gap-0.5 px-1 text-[9px] font-semibold tracking-tight whitespace-nowrap" style={{ color: on ? "var(--dl-primary)" : "var(--dl-ink-3)" }}>
+              <Icon className="h-4.5 w-4.5 shrink-0" />
+              <span className="truncate">{label}</span>
             </button>
           );
         })}
