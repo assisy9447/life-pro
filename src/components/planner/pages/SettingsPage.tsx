@@ -23,6 +23,7 @@ import { resetDay } from "../store";
 import { RESETTERS } from "../kv";
 import { toggleTheme, useTheme } from "../theme";
 import GoogleHealthConnect from "./GoogleHealthConnect";
+import HealthConnectWebhookCard from "./HealthConnectWebhookCard";
 import StravaConnect, { STRAVA_ORANGE, StravaGlyph } from "./StravaConnect";
 import type { StravaStatusResponse } from "../data/strava";
 import PWAInstallButton from "../../pwa/PWAInstallButton";
@@ -342,6 +343,31 @@ export default function SettingsPage({ onClearAll }: { onClearAll: () => void })
         <div className="mt-4">
           <GoogleHealthConnect />
         </div>
+      </section>
+
+      {/* Health Connect Webhook (mcnaveen/health-connect-webhook) */}
+      <section
+        className="rounded-[24px] border p-5 sm:p-6"
+        style={{ background: "var(--dl-surface)", borderColor: "var(--dl-line)" }}
+      >
+        <div className="mb-4">
+          <h2 className="text-[16px] font-semibold text-[var(--dl-ink)]">
+            Health Connect Webhook
+          </h2>
+          <p className="mt-0.5 text-[13px] text-[var(--dl-ink-3)]">
+            Connect Samsung Health, Google Fit, Fitbit, Garmin & more through the open-source{" "}
+            <a
+              href="https://github.com/mcnaveen/health-connect-webhook"
+              target="_blank"
+              rel="noreferrer"
+              className="underline decoration-dotted hover:text-[var(--dl-ink)]"
+            >
+              health-connect-webhook
+            </a>{" "}
+            app.
+          </p>
+        </div>
+        <HealthConnectWebhookCard defaultExpanded />
       </section>
 
       {/* Strava Integration */}

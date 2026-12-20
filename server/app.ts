@@ -53,10 +53,21 @@ import {
   verifyStravaWebhookToken,
   type StravaWebhookEvent,
 } from './strava.ts';
+import {
+  buildSampleHcWebhookPayload,
+  clearHcWebhookData,
+  getHcWebhookApiKey,
+  getHcWebhookSnapshot,
+  ingestHcWebhookPayload,
+  verifyHcWebhookApiKey,
+  type HcWebhookPayload,
+} from './healthConnectWebhook.ts';
 
 const app = express();
 // CRITICAL: Nginx (AI Studio) and Vercel both terminate TLS and forward X-Forwarded-Proto: https.
 app.set('trust proxy', 1);
+// Allow larger payloads for Health Connect Webhook batches (which can include many HR/step samples)
+app.use('/api/hc-webhook/ingest', express.json({ limit: '8mb' }));
 app.use(express.json());
 app.use(cookieParser());
 
@@ -747,6 +758,91 @@ app.post('/api/strava/webhook/subscribe', async (req, res) => {
     console.error('Strava webhook subscribe error:', err instanceof Error ? err.message : err);
     res.status(500).json({ error: 'Could not register Strava webhook subscription.' });
   }
+});
+
+// =============================================================================
+// Health Connect Webhook (https://github.com/mcnaveen/health-connect-webhook)
+// =============================================================================
+
+// H1. Status & delivery metadata (never exposes HEALTH_CONNECT_WEBHOOK_KEY)
+app.get('/api/hc-webhook/status', (_req, res) => {
+  const snap = getHcWebhookSnapshot();
+  res.json({
+    configured: snap.configured,
+    totalDeliveries: snap.totalDeliveries,
+    supportedTypesCount: snap.supportedTypesCount,
+    latestReceivedAt: snap.latest?.receivedAt ?? null,
+    latestAppVersion: snap.latest?.appVersion ?? null,
+    latestCounts: snap.latest?.counts ?? {},
+    logs: snap.logs.slice(0, 15),
+  });
+});
+
+// H2. Webhook ingest endpoint (POST from Android/iOS HC Webhook app)
+// Accepts custom header `x-api-key: <secret>` or `Authorization: Bearer <secret>`.
+// No browser Origin check because the mobile app posts directly.
+app.post('/api/hc-webhook/ingest', (req, res) => {
+  if (!getHcWebhookApiKey()) {
+    res.status(503).json({
+      ok: false,
+      error: 'HEALTH_CONNECT_WEBHOOK_KEY is not configured in Settings > Secrets.',
+    });
+    return;
+  }
+
+  const xApiKey =
+    typeof req.headers['x-api-key'] === 'string' ? req.headers['x-api-key'] : undefined;
+  const authHeader =
+    typeof req.headers['authorization'] === 'string' ? req.headers['authorization'] : undefined;
+
+  if (!verifyHcWebhookApiKey(xApiKey, authHeader)) {
+    res.status(401).json({
+      ok: false,
+      error: 'Invalid or missing x-api-key / Authorization Bearer header.',
+    });
+    return;
+  }
+
+  const body = req.body;
+  if (!body || typeof body !== 'object' || Array.isArray(body)) {
+    res.status(400).json({ ok: false, error: 'Expected a JSON object payload.' });
+    return;
+  }
+
+  const { normalized, log } = ingestHcWebhookPayload(body as HcWebhookPayload, 'webhook');
+  res.status(200).json({
+    ok: true,
+    message: 'accepted',
+    receivedAt: normalized.receivedAt,
+    recordCount: log.recordCount,
+    deletedCount: log.deletedCount,
+    counts: log.counts,
+  });
+});
+
+// H3. Latest normalized Health Connect metrics + delivery logs for the UI
+app.get('/api/hc-webhook/latest', (_req, res) => {
+  res.json(getHcWebhookSnapshot());
+});
+
+// H4. Send a sample HC Webhook payload through the exact same normalizer (Origin-verified)
+app.post('/api/hc-webhook/test', (req, res) => {
+  if (!isAllowedRequestOrigin(req.headers.origin)) {
+    res.status(403).json({ error: 'Forbidden origin' });
+    return;
+  }
+  const { normalized, log } = ingestHcWebhookPayload(buildSampleHcWebhookPayload(), 'test');
+  res.json({ ok: true, latest: normalized, log });
+});
+
+// H5. Clear server-cached Health Connect Webhook data & logs (Origin-verified)
+app.post('/api/hc-webhook/clear', (req, res) => {
+  if (!isAllowedRequestOrigin(req.headers.origin)) {
+    res.status(403).json({ error: 'Forbidden origin' });
+    return;
+  }
+  clearHcWebhookData();
+  res.json({ ok: true });
 });
 
 export default app;

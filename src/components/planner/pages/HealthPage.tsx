@@ -29,6 +29,7 @@ import {
   WaterWidget,
 } from "./HealthWidgets";
 import GoogleHealthConnect from "./GoogleHealthConnect";
+import HealthConnectWebhookCard from "./HealthConnectWebhookCard";
 
 const CATEGORIES: { id: "all" | WidgetCategory; label: string }[] = [
   { id: "all", label: "All widgets" },
@@ -283,6 +284,9 @@ export default function HealthPage({ now }: { now: Date }) {
 
       {/* Google Health API (health.googleapis.com) real OAuth sync bar */}
       <GoogleHealthConnect />
+
+      {/* Health Connect Webhook (mcnaveen/health-connect-webhook) connection option */}
+      <HealthConnectWebhookCard />
 
       {/* Active Widgets Grid (6-column layout for 1/3 + 2/3 top row and 1/2 pairs) */}
       {orderedMeta.length === 0 ? (
