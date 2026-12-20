@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
-import { Activity, BookOpen, CalendarDays, Cloud, CloudRain, CloudSnow, HeartPulse, House, Landmark, Moon, MoonStar, NotebookPen, PenLine, Plus, Settings, Sun, Sunrise, Sunset, Sparkles, Trash2, Wallet, X } from "lucide-react";
+import { Activity, BookOpen, CalendarDays, ChevronRight, Cloud, CloudRain, CloudSnow, HeartPulse, House, Landmark, Menu, Moon, MoonStar, NotebookPen, PenLine, Plus, Settings, Sun, Sunrise, Sunset, SunMoon, Sparkles, Trash2, Wallet, X } from "lucide-react";
 import DayDial from "./DayDial";
 import CommandBar, { type Command } from "./CommandBar";
 import LifeRow, { sip } from "./LifeRow";
@@ -30,8 +30,8 @@ import JournalPage from "./pages/JournalPage";
 import LedgerProPage from "./pages/LedgerProPage";
 import SettingsPage from "./pages/SettingsPage";
 import StravaActivitiesPage from "./pages/StravaActivitiesPage";
-import EdgeIndexNav from "./EdgeIndexNav";
 import { useAuth } from "../auth/AuthContext";
+import PWAInstallButton from "../pwa/PWAInstallButton";
 
 export type View = "today" | "calendar" | "health" | "activities" | "money" | "ledger" | "library" | "journal" | "settings";
 
@@ -45,6 +45,21 @@ const NAV: { id: View; label: string; Icon: typeof House }[] = [
   { id: "library", label: "Library", Icon: BookOpen },
   { id: "journal", label: "Journal", Icon: PenLine },
   { id: "settings", label: "Settings", Icon: Settings },
+];
+
+const MOBILE_PRIMARY_TABS: { id: View; label: string; Icon: typeof House }[] = [
+  { id: "today", label: "Today", Icon: House },
+  { id: "calendar", label: "Calendar", Icon: CalendarDays },
+  { id: "health", label: "Health", Icon: HeartPulse },
+  { id: "library", label: "Library", Icon: BookOpen },
+];
+
+const MOBILE_MORE_VIEWS: { id: View; label: string; sub: string; Icon: typeof House; tint: string }[] = [
+  { id: "activities", label: "Activities", sub: "Strava workouts & routes", Icon: Activity, tint: "#FC4C02" },
+  { id: "money", label: "Money", sub: "Spending & budgets", Icon: Wallet, tint: "#d48a00" },
+  { id: "ledger", label: "Ledger Pro", sub: "Trading & prop cashflow", Icon: Landmark, tint: "#3b82f6" },
+  { id: "journal", label: "Journal", sub: "Notes & daily gratitude", Icon: PenLine, tint: "#e0559b" },
+  { id: "settings", label: "Settings", sub: "Account, sync & app install", Icon: Settings, tint: "#64748b" },
 ];
 
 const PHASES: { id: Phase; Icon: typeof Sun; label: string }[] = [
@@ -310,7 +325,7 @@ export default function Planner() {
   };
   const [closeOpen, setCloseOpen] = useState(false);
   const [clearOpen, setClearOpen] = useState(false);
-  const [navOpen, setNavOpen] = useState(false);
+  const [moreOpen, setMoreOpen] = useState(false);
 
   useEffect(() => {
     if (!clearOpen) return;
@@ -468,22 +483,17 @@ export default function Planner() {
       </aside>
 
       {/* Main */}
-      <main className="dl-scroll relative min-w-0 flex-1 overflow-y-auto pb-[calc(28px+env(safe-area-inset-bottom))] md:pb-10">
+      <main className="dl-scroll relative min-w-0 flex-1 overflow-y-auto pb-[calc(84px+env(safe-area-inset-bottom))] md:pb-10">
         {/* Compact Apple-style frosted mobile top bar */}
         <header
           className="dl-glass-bar sticky top-0 z-20 flex items-center justify-between border-b px-3.5 pt-[env(safe-area-inset-top)] md:hidden"
         >
-          <button
-            type="button"
-            onClick={() => setNavOpen(true)}
-            aria-label="Open all tabs"
-            className="flex h-12 min-w-0 items-center gap-2.5 text-left active:opacity-75"
-          >
+          <div className="flex h-12 min-w-0 items-center gap-2.5">
             <img src="/icon.svg" alt="Dayline" className="h-6.5 w-6.5 shrink-0 rounded-[8px] shadow-xs" />
             <span className="truncate text-[16px] font-semibold tracking-tight text-[var(--dl-ink)]">
               {NAV.find((n) => n.id === view)?.label ?? "Dayline"}
             </span>
-          </button>
+          </div>
           <div className="flex h-12 items-center gap-1.5">
             <button
               type="button"
@@ -505,7 +515,7 @@ export default function Planner() {
           </div>
         </header>
 
-        <div className="mx-auto max-w-[1180px] pr-9 pl-3 pt-3 sm:px-6 sm:pt-4">
+        <div className="mx-auto max-w-[1180px] px-3 pt-3 sm:px-6 sm:pt-4">
           {view === "today" && <Today s={s} now={now} onCloseDay={() => setCloseOpen(true)} onClearAll={() => setClearOpen(true)} go={setView} />}
           {view === "calendar" && <CalendarPage now={now} />}
           {view === "health" && <HealthPage now={now} />}
@@ -644,20 +654,251 @@ export default function Planner() {
         )}
       </AnimatePresence>
 
-      {/* Niagara-style right-edge A–Z wave index & fullscreen tab launcher (mobile) */}
-      <EdgeIndexNav
-        view={view}
-        onSelect={setView}
-        open={navOpen}
-        setOpen={setNavOpen}
-        dark={dark}
-        onToggleTheme={toggleTheme}
-        onQuickAdd={quickAdd}
-        onOpenNotes={() => setNotesOpen(true)}
-        onCloseDay={() => setCloseOpen(true)}
-        ready={ready}
-        user={user}
-      />
+      {/* Apple-style slide-up "More" bottom sheet on mobile */}
+      <AnimatePresence>
+        {moreOpen && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            onClick={() => setMoreOpen(false)}
+            className="fixed inset-0 z-[70] flex items-end justify-center bg-black/40 backdrop-blur-[4px] md:hidden"
+          >
+            <motion.div
+              role="dialog"
+              aria-modal="true"
+              aria-label="More views and actions"
+              initial={{ y: "100%" }}
+              animate={{ y: 0 }}
+              exit={{ y: "100%" }}
+              transition={{ type: "spring", stiffness: 360, damping: 34 }}
+              onClick={(e) => e.stopPropagation()}
+              className="dl-glass-sheet flex max-h-[86dvh] w-full flex-col overflow-hidden rounded-t-[28px] border-t pb-[max(16px,env(safe-area-inset-bottom))] shadow-2xl"
+              style={{ color: "var(--dl-ink)" }}
+            >
+              <div className="mx-auto mt-2.5 h-1.5 w-10 shrink-0 rounded-full bg-[var(--dl-line-2)]" />
+              <div className="flex items-center justify-between px-5 pt-3 pb-2">
+                <h2 className="text-[19px] font-semibold tracking-tight">More</h2>
+                <button
+                  type="button"
+                  onClick={() => setMoreOpen(false)}
+                  aria-label="Close menu"
+                  className="flex h-8 w-8 items-center justify-center rounded-full text-[var(--dl-ink-2)] active:bg-[var(--dl-surface-2)]"
+                  style={{ background: "var(--dl-surface-2)" }}
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+
+              <div className="dl-scroll space-y-4 overflow-y-auto px-4 pt-1 pb-2">
+                {/* Account card */}
+                {user && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMoreOpen(false);
+                      setView("settings");
+                    }}
+                    className="flex w-full items-center gap-3.5 rounded-[20px] border p-3.5 text-left transition-colors active:scale-[0.99]"
+                    style={{ background: "var(--dl-surface)", borderColor: "var(--dl-line)" }}
+                  >
+                    {user.photoURL ? (
+                      <img
+                        src={user.photoURL}
+                        alt={user.displayName || "Profile"}
+                        referrerPolicy="no-referrer"
+                        className="h-11 w-11 shrink-0 rounded-full object-cover"
+                      />
+                    ) : (
+                      <span
+                        className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-[16px] font-bold text-white"
+                        style={{ background: "var(--dl-primary)" }}
+                      >
+                        {(user.displayName || user.email || "U").charAt(0).toUpperCase()}
+                      </span>
+                    )}
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-[15px] font-semibold text-[var(--dl-ink)]">
+                        {user.displayName || "Google User"}
+                      </p>
+                      <p className="truncate text-[12.5px] text-[var(--dl-ink-3)]">
+                        {user.email}
+                      </p>
+                    </div>
+                    <span className="text-[12px] font-semibold text-[var(--dl-primary)]">{ready}%</span>
+                    <ChevronRight className="h-4 w-4 shrink-0 text-[var(--dl-ink-3)]" />
+                  </button>
+                )}
+
+                {/* Secondary navigation group */}
+                <div
+                  className="overflow-hidden rounded-[20px] border divide-y"
+                  style={{ background: "var(--dl-surface)", borderColor: "var(--dl-line)" }}
+                >
+                  {MOBILE_MORE_VIEWS.map(({ id, label, sub, Icon, tint }) => {
+                    const active = view === id;
+                    return (
+                      <button
+                        key={id}
+                        type="button"
+                        onClick={() => {
+                          setMoreOpen(false);
+                          setView(id);
+                        }}
+                        className="flex min-h-[54px] w-full items-center gap-3 px-4 py-2.5 text-left transition-colors active:bg-[var(--dl-surface-2)]"
+                        style={{ borderColor: "var(--dl-line)" }}
+                      >
+                        <span
+                          className="flex h-8.5 w-8.5 shrink-0 items-center justify-center rounded-[10px] text-white shadow-xs"
+                          style={{ background: tint }}
+                        >
+                          <Icon className="h-4.5 w-4.5" />
+                        </span>
+                        <div className="min-w-0 flex-1">
+                          <p className={`text-[15px] font-medium ${active ? "text-[var(--dl-primary)]" : "text-[var(--dl-ink)]"}`}>
+                            {label}
+                          </p>
+                          <p className="truncate text-[12px] text-[var(--dl-ink-3)]">{sub}</p>
+                        </div>
+                        <ChevronRight className="h-4 w-4 shrink-0 text-[var(--dl-ink-3)]" />
+                      </button>
+                    );
+                  })}
+                </div>
+
+                {/* Quick actions group */}
+                <div
+                  className="overflow-hidden rounded-[20px] border divide-y"
+                  style={{ background: "var(--dl-surface)", borderColor: "var(--dl-line)" }}
+                >
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMoreOpen(false);
+                      quickAdd();
+                    }}
+                    className="flex min-h-[50px] w-full items-center gap-3 px-4 py-2.5 text-left active:bg-[var(--dl-surface-2)]"
+                    style={{ borderColor: "var(--dl-line)" }}
+                  >
+                    <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[10px] text-white" style={{ background: "var(--dl-primary)" }}>
+                      <Plus className="h-4.5 w-4.5" strokeWidth={2.5} />
+                    </span>
+                    <span className="flex-1 text-[14.5px] font-medium text-[var(--dl-ink)]">Quick add</span>
+                    <ChevronRight className="h-4 w-4 text-[var(--dl-ink-3)]" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMoreOpen(false);
+                      setNotesOpen(true);
+                    }}
+                    className="flex min-h-[50px] w-full items-center gap-3 px-4 py-2.5 text-left active:bg-[var(--dl-surface-2)]"
+                    style={{ borderColor: "var(--dl-line)" }}
+                  >
+                    <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[10px] text-white" style={{ background: "var(--dl-ai)" }}>
+                      <NotebookPen className="h-4 w-4" />
+                    </span>
+                    <span className="flex-1 text-[14.5px] font-medium text-[var(--dl-ink)]">Daily notes</span>
+                    <ChevronRight className="h-4 w-4 text-[var(--dl-ink-3)]" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => toggleTheme()}
+                    className="flex min-h-[50px] w-full items-center gap-3 px-4 py-2.5 text-left active:bg-[var(--dl-surface-2)]"
+                    style={{ borderColor: "var(--dl-line)" }}
+                  >
+                    <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[10px] text-[var(--dl-ink)]" style={{ background: "var(--dl-surface-2)" }}>
+                      <SunMoon className="h-4 w-4" />
+                    </span>
+                    <span className="flex-1 text-[14.5px] font-medium text-[var(--dl-ink)]">
+                      {dark ? "Switch to light mode" : "Switch to dark mode"}
+                    </span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMoreOpen(false);
+                      setCloseOpen(true);
+                    }}
+                    className="flex min-h-[50px] w-full items-center gap-3 px-4 py-2.5 text-left active:bg-[var(--dl-surface-2)]"
+                    style={{ borderColor: "var(--dl-line)" }}
+                  >
+                    <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[10px] bg-indigo-500/15 text-indigo-500">
+                      <MoonStar className="h-4 w-4" />
+                    </span>
+                    <span className="flex-1 text-[14.5px] font-medium text-[var(--dl-ink)]">Close the day</span>
+                    <ChevronRight className="h-4 w-4 text-[var(--dl-ink-3)]" />
+                  </button>
+                  <PWAInstallButton variant="row" />
+                </div>
+              </div>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* Apple-style translucent 5-item bottom tab bar on phones */}
+      <nav
+        aria-label="Primary navigation"
+        className="dl-glass-bar fixed inset-x-0 bottom-0 z-30 border-t px-2 pt-1 pb-[max(6px,env(safe-area-inset-bottom))] md:hidden"
+      >
+        <div className="mx-auto grid max-w-[520px] grid-cols-5 items-center gap-1">
+          {MOBILE_PRIMARY_TABS.map(({ id, label, Icon }) => {
+            const on = view === id;
+            return (
+              <button
+                key={id}
+                type="button"
+                onClick={() => {
+                  setMoreOpen(false);
+                  setView(id);
+                }}
+                className="relative flex min-h-[48px] flex-col items-center justify-center gap-0.5 rounded-2xl px-1 transition-colors"
+                style={{ color: on ? "var(--dl-primary)" : "var(--dl-ink-3)" }}
+              >
+                {on && (
+                  <motion.span
+                    layoutId="dl-mobile-tab-pill"
+                    transition={{ type: "spring", stiffness: 460, damping: 34 }}
+                    className="absolute inset-x-2 inset-y-0.5 rounded-2xl"
+                    style={{ background: "var(--dl-primary-soft)" }}
+                  />
+                )}
+                <Icon className="relative h-[20px] w-[20px] shrink-0" strokeWidth={on ? 2.3 : 1.9} />
+                <span className="relative text-[10.5px] font-semibold tracking-tight leading-none">
+                  {label}
+                </span>
+              </button>
+            );
+          })}
+          {(() => {
+            const moreActive = moreOpen || MOBILE_MORE_VIEWS.some((m) => m.id === view);
+            return (
+              <button
+                type="button"
+                onClick={() => setMoreOpen((o) => !o)}
+                aria-expanded={moreOpen}
+                aria-label="More tabs and options"
+                className="relative flex min-h-[48px] flex-col items-center justify-center gap-0.5 rounded-2xl px-1 transition-colors"
+                style={{ color: moreActive ? "var(--dl-primary)" : "var(--dl-ink-3)" }}
+              >
+                {moreActive && (
+                  <motion.span
+                    layoutId="dl-mobile-tab-pill"
+                    transition={{ type: "spring", stiffness: 460, damping: 34 }}
+                    className="absolute inset-x-2 inset-y-0.5 rounded-2xl"
+                    style={{ background: "var(--dl-primary-soft)" }}
+                  />
+                )}
+                <Menu className="relative h-[20px] w-[20px] shrink-0" strokeWidth={moreActive ? 2.3 : 1.9} />
+                <span className="relative text-[10.5px] font-semibold tracking-tight leading-none">
+                  More
+                </span>
+              </button>
+            );
+          })()}
+        </div>
+      </nav>
     </div>
   );
 }
