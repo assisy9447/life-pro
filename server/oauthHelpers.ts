@@ -76,7 +76,8 @@ function base64UrlEncode(buf: Buffer): string {
 function getCookieCipherKey(): Buffer | null {
   const secret =
     (process.env['SESSION_SECRET'] || '').trim() ||
-    (process.env['GOOGLE_HEALTH_CLIENT_SECRET'] || '').trim();
+    (process.env['GOOGLE_HEALTH_CLIENT_SECRET'] || '').trim() ||
+    (process.env['STRAVA_CLIENT_SECRET'] || '').trim();
   if (!secret) return null;
   return crypto.createHash('sha256').update(`dayline-gh-v1:${secret}`, 'utf8').digest();
 }
@@ -253,18 +254,28 @@ export function deleteSession(sessionId: string | undefined): void {
 export function renderOAuthCallbackHtml(
   success: boolean,
   errorMessage?: string,
+  options?: {
+    providerName?: string;
+    successType?: string;
+    errorType?: string;
+  },
 ): string {
+  const providerName = options?.providerName ?? 'Google Health';
+  const successType = options?.successType ?? 'OAUTH_AUTH_SUCCESS';
+  const errorType = options?.errorType ?? 'OAUTH_AUTH_ERROR';
+
   const payload = success
-    ? { type: 'OAUTH_AUTH_SUCCESS' }
-    : { type: 'OAUTH_AUTH_ERROR', error: errorMessage || 'Authentication failed' };
+    ? { type: successType }
+    : { type: errorType, error: errorMessage || 'Authentication failed' };
   const safeJson = JSON.stringify(payload).replace(/</g, '\\u003c');
+  const safeProvider = providerName.replace(/[<>&"]/g, '');
   const statusText = success
-    ? 'Google Health connected. This window will close automatically.'
+    ? `${safeProvider} connected. This window will close automatically.`
     : 'Authentication failed. You can close this window and try again.';
 
   return `<!doctype html>
 <html>
-  <head><meta charset="utf-8" /><title>Google Health OAuth</title></head>
+  <head><meta charset="utf-8" /><title>${safeProvider} OAuth</title></head>
   <body style="font-family:system-ui,-apple-system,sans-serif;padding:24px;text-align:center;">
     <script>
       (function () {

@@ -23,6 +23,8 @@ import { resetDay } from "../store";
 import { RESETTERS } from "../kv";
 import { toggleTheme, useTheme } from "../theme";
 import GoogleHealthConnect from "./GoogleHealthConnect";
+import StravaConnect, { STRAVA_ORANGE, StravaGlyph } from "./StravaConnect";
+import type { StravaStatusResponse } from "../data/strava";
 import PWAInstallButton from "../../pwa/PWAInstallButton";
 
 interface AuthStatusResponse {
@@ -45,6 +47,7 @@ export default function SettingsPage({ onClearAll }: { onClearAll: () => void })
   const sync = useCloudSyncStatus();
   const dark = useTheme() === "dark";
   const [authStatus, setAuthStatus] = useState<AuthStatusResponse | null>(null);
+  const [stravaStatus, setStravaStatus] = useState<StravaStatusResponse | null>(null);
   const [demoRestored, setDemoRestored] = useState(false);
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
 
@@ -57,6 +60,14 @@ export default function SettingsPage({ onClearAll }: { onClearAll: () => void })
       .then((r) => (r.ok ? r.json() : null))
       .then((data: AuthStatusResponse | null) => {
         if (active && data) setAuthStatus(data);
+      })
+      .catch(() => {
+        // ignore fetch error
+      });
+    fetch("/api/strava/status", { credentials: "include" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data: StravaStatusResponse | null) => {
+        if (active && data) setStravaStatus(data);
       })
       .catch(() => {
         // ignore fetch error
@@ -330,6 +341,102 @@ export default function SettingsPage({ onClearAll }: { onClearAll: () => void })
 
         <div className="mt-4">
           <GoogleHealthConnect />
+        </div>
+      </section>
+
+      {/* Strava Integration */}
+      <section
+        className="rounded-[24px] border p-5 sm:p-6"
+        style={{ background: "var(--dl-surface)", borderColor: "var(--dl-line)" }}
+      >
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div className="flex items-start gap-3">
+            <span
+              className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl text-white shadow-xs"
+              style={{ background: STRAVA_ORANGE }}
+            >
+              <StravaGlyph className="h-5 w-5" />
+            </span>
+            <div>
+              <h2 className="text-[16px] font-semibold text-[var(--dl-ink)]">
+                Strava integration
+              </h2>
+              <p className="mt-0.5 text-[13px] text-[var(--dl-ink-3)]">
+                Server-side OAuth credentials and webhook setup for{" "}
+                <code className="text-[12px]">strava.com/settings/api</code>.
+              </p>
+            </div>
+          </div>
+          <span
+            className="inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[11.5px] font-semibold"
+            style={{
+              background: stravaStatus?.configured
+                ? "color-mix(in srgb, #10b981 16%, transparent)"
+                : "color-mix(in srgb, #f59e0b 16%, transparent)",
+              color: stravaStatus?.configured ? "#10b981" : "#f59e0b",
+            }}
+          >
+            <ShieldCheck className="h-3.5 w-3.5" />
+            {stravaStatus === null
+              ? "Checking..."
+              : stravaStatus.configured
+                ? "Server secrets set"
+                : "Action needed"}
+          </span>
+        </div>
+
+        <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-3">
+          {[
+            {
+              name: "STRAVA_CLIENT_ID",
+              ok: Boolean(stravaStatus?.hasClientId),
+              label: "Strava App Client ID",
+            },
+            {
+              name: "STRAVA_CLIENT_SECRET",
+              ok: Boolean(stravaStatus?.hasClientSecret),
+              label: "Strava App Client Secret",
+            },
+            {
+              name: "STRAVA_WEBHOOK_VERIFY_TOKEN",
+              ok: Boolean(stravaStatus?.hasWebhookToken),
+              label: "Optional webhook verify token",
+            },
+          ].map((item) => (
+            <div
+              key={item.name}
+              className="flex items-center justify-between gap-2 rounded-2xl border px-3.5 py-3"
+              style={{ background: "var(--dl-surface-2)", borderColor: "var(--dl-line)" }}
+            >
+              <div className="min-w-0">
+                <p className="truncate font-mono text-[11.5px] font-semibold text-[var(--dl-ink)]">
+                  {item.name}
+                </p>
+                <p className="mt-0.5 truncate text-[11px] text-[var(--dl-ink-3)]">{item.label}</p>
+              </div>
+              <span
+                className="shrink-0 rounded-full px-2 py-0.5 text-[10.5px] font-semibold"
+                style={{
+                  background: item.ok
+                    ? "color-mix(in srgb, #10b981 18%, transparent)"
+                    : "color-mix(in srgb, #f43f5e 16%, transparent)",
+                  color: item.ok ? "#10b981" : "#f43f5e",
+                }}
+              >
+                {stravaStatus === null ? "—" : item.ok ? "Set" : "Not set"}
+              </span>
+            </div>
+          ))}
+        </div>
+
+        <p className="mt-3 text-[12.5px] leading-relaxed text-[var(--dl-ink-3)]">
+          Strava secrets stay strictly on the server and are never exposed to the browser. Add them in{" "}
+          <strong>AI Studio → Settings &gt; Secrets</strong> (or{" "}
+          <strong>Vercel → Project Settings → Environment Variables</strong>).
+        </p>
+
+        <div className="mt-4">
+          <StravaConnect onStatusChange={setStravaStatus} />
         </div>
       </section>
 

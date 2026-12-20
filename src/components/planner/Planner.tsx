@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
-import { BookOpen, CalendarDays, ChevronRight, Cloud, CloudRain, CloudSnow, HeartPulse, House, Landmark, Menu, Moon, MoonStar, NotebookPen, PenLine, Plus, Settings, Sun, Sunrise, Sunset, SunMoon, Sparkles, Trash2, Wallet, X } from "lucide-react";
+import { Activity, BookOpen, CalendarDays, ChevronRight, Cloud, CloudRain, CloudSnow, HeartPulse, House, Landmark, Menu, Moon, MoonStar, NotebookPen, PenLine, Plus, Settings, Sun, Sunrise, Sunset, SunMoon, Sparkles, Trash2, Wallet, X } from "lucide-react";
 import DayDial from "./DayDial";
 import CommandBar, { type Command } from "./CommandBar";
 import LifeRow, { sip } from "./LifeRow";
@@ -29,15 +29,17 @@ import LibraryPage from "./pages/LibraryPage";
 import JournalPage from "./pages/JournalPage";
 import LedgerProPage from "./pages/LedgerProPage";
 import SettingsPage from "./pages/SettingsPage";
+import StravaActivitiesPage from "./pages/StravaActivitiesPage";
 import { useAuth } from "../auth/AuthContext";
 import PWAInstallButton from "../pwa/PWAInstallButton";
 
-export type View = "today" | "calendar" | "health" | "money" | "ledger" | "library" | "journal" | "settings";
+export type View = "today" | "calendar" | "health" | "activities" | "money" | "ledger" | "library" | "journal" | "settings";
 
 const NAV: { id: View; label: string; Icon: typeof House }[] = [
   { id: "today", label: "Today", Icon: House },
   { id: "calendar", label: "Calendar", Icon: CalendarDays },
   { id: "health", label: "Health", Icon: HeartPulse },
+  { id: "activities", label: "Activities", Icon: Activity },
   { id: "money", label: "Money", Icon: Wallet },
   { id: "ledger", label: "Ledger Pro", Icon: Landmark },
   { id: "library", label: "Library", Icon: BookOpen },
@@ -53,6 +55,7 @@ const MOBILE_PRIMARY_TABS: { id: View; label: string; Icon: typeof House }[] = [
 ];
 
 const MOBILE_MORE_VIEWS: { id: View; label: string; sub: string; Icon: typeof House; tint: string }[] = [
+  { id: "activities", label: "Activities", sub: "Strava workouts & routes", Icon: Activity, tint: "#FC4C02" },
   { id: "money", label: "Money", sub: "Spending & budgets", Icon: Wallet, tint: "#d48a00" },
   { id: "ledger", label: "Ledger Pro", sub: "Trading & prop cashflow", Icon: Landmark, tint: "#3b82f6" },
   { id: "journal", label: "Journal", sub: "Notes & daily gratitude", Icon: PenLine, tint: "#e0559b" },
@@ -516,6 +519,7 @@ export default function Planner() {
           {view === "today" && <Today s={s} now={now} onCloseDay={() => setCloseOpen(true)} onClearAll={() => setClearOpen(true)} go={setView} />}
           {view === "calendar" && <CalendarPage now={now} />}
           {view === "health" && <HealthPage now={now} />}
+          {view === "activities" && <StravaActivitiesPage now={now} />}
           {view === "money" && <MoneyPage now={now} />}
           {view === "ledger" && <LedgerProPage now={now} />}
           {view === "library" && <LibraryPage />}
